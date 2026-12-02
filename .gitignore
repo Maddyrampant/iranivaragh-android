@@ -1,0 +1,23 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local config
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# Tooling logs and dumps
+.playwright-mcp/
+
+# Build outputs
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
