@@ -1,0 +1,154 @@
+package ir.iraniyaragh.core.network
+
+import ir.iraniyaragh.core.common.AppError
+import ir.iraniyaragh.core.common.AppErrorKind
+import ir.iraniyaragh.core.common.AppResult
+import ir.iraniyaragh.core.model.CartOutcome
+import ir.iraniyaragh.core.model.CartRepository
+import ir.iraniyaragh.core.model.CartView
+import ir.iraniyaragh.core.model.SessionManager
+import ir.iraniyaragh.core.network.dto.ApiEnvelope
+import ir.iraniyaragh.core.network.dto.CartDataDto
+import ir.iraniyaragh.core.network.dto.CartMergeDataDto
+import ir.iraniyaragh.core.network.dto.CartMutationRequestDto
+import ir.iraniyaragh.core.network.dto.CouponRequestDto
+import kotlinx.serialization.json.Json
+import retrofit2.Response
+import javax.inject.Inject
+
+class CartRepositoryImpl @Inject constructor(
+    private val guestApi: GuestCartApi,
+    private val cartApi: CartApi,
+    private val json: Json,
+    private val sessionManager: SessionManager,
+    private val cookies: GuestCartCookieJar,
+    private val idempotency: IdempotencyRunner,
+) : CartRepository {
+    override suspend fun get(): AppResult<CartView> = currentCart()
+
+    override suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome> {
+        quantityError(quantity)?.let { return AppResult.Failure(it) }
+        val body = CartMutationRequestDto(variantId, quantity)
+        return mutate(
+            kind = "CART_ADD",
+            scope = operationScope(),
+            fingerprint = "add:$variantId:$quantity",
+            payload = "{\"variantId\":\"$variantId\",\"quantity\":$quantity}",
+            variantId = variantId,
+        ) { key -> executeCart { if (isAuthenticated()) cartApi.add(key, body) else guestApi.add(key, body) } }
+    }
+
+    override suspend fun set(variantId: String, quantity: Int): AppResult<CartOutcome> {
+        quantityError(quantity)?.let { return AppResult.Failure(it) }
+        val body = CartMutationRequestDto(variantId, quantity)
+        return mutate(
+            kind = "CART_SET",
+            scope = operationScope(),
+            fingerprint = "set:$variantId:$quantity",
+            payload = "{\"variantId\":\"$variantId\",\"quantity\":$quantity}",
+            variantId = variantId,
+        ) { key -> executeCart { if (isAuthenticated()) cartApi.set(variantId, key, body) else guestApi.set(variantId, key, body) } }
+    }
+
+    override suspend fun remove(variantId: String): AppResult<CartOutcome> = mutate(
+        kind = "CART_REMOVE",
+        scope = operationScope(),
+        fingerprint = "remove:$variantId",
+        payload = "{\"variantId\":\"$variantId\"}",
+        variantId = variantId,
+    ) { key -> executeCart { if (isAuthenticated()) cartApi.remove(variantId, key) else guestApi.remove(variantId, key) } }
+
+    override suspend fun applyCoupon(code: String): AppResult<CartOutcome> {
+        if (code.isBlank() || code.length > 64) {
+            return AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "INVALID_REQUEST"))
+        }
+        if (!isAuthenticated()) {
+            return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "CUSTOMER_ACCOUNT_REQUIRED"))
+        }
+        val result = executeCart { cartApi.applyCoupon(CouponRequestDto(code.trim())) }
+        return result.asCartOutcome(null) { currentCart() }
+    }
+
+    override suspend fun removeCoupon(): AppResult<CartOutcome> {
+        if (!isAuthenticated()) {
+            return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "CUSTOMER_ACCOUNT_REQUIRED"))
+        }
+        val result = executeCart { cartApi.removeCoupon() }
+        return result.asCartOutcome(null) { currentCart() }
+    }
+
+    override suspend fun syncAfterLogin(): AppResult<CartOutcome> {
+        if (!isAuthenticated()) return currentCart().mapOf()
+        if (!cookies.hasGuestSession()) return currentCart().mapOf()
+        val identity = sessionManager.sessionState.value
+            ?: return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "AUTH_SESSION_INVALID"))
+        val scope = "user:${identity.userId}"
+        val result = idempotency.run(
+            kind = "CART_MERGE",
+            scope = scope,
+            fingerprint = "guest-cart",
+            payload = "{}",
+        ) { key -> executeMerge { cartApi.mergeGuest(key) } }
+        if (result is AppResult.Success) cookies.clear()
+        return result
+    }
+
+    private suspend fun mutate(
+        kind: String,
+        scope: String,
+        fingerprint: String,
+        payload: String,
+        variantId: String?,
+        call: suspend (String) -> AppResult<CartView>,
+    ): AppResult<CartOutcome> {
+        if (!isAuthenticated()) ensureGuestSession().let { result ->
+            if (result is AppResult.Failure) return AppResult.Failure(result.error)
+        }
+        return idempotency.run(kind, scope, fingerprint, payload, call = call)
+            .asCartOutcome(variantId) { currentCart() }
+    }
+
+    private suspend fun currentCart(): AppResult<CartView> = if (isAuthenticated()) {
+        executeCart { cartApi.get() }
+    } else {
+        val session = ensureGuestSession()
+        if (session is AppResult.Failure) {
+            AppResult.Failure(session.error)
+        } else {
+            executeCart { guestApi.get() }
+        }
+    }
+
+    private suspend fun ensureGuestSession(): AppResult<Unit> {
+        if (cookies.hasGuestSession()) return AppResult.Success(Unit)
+        val result = executeVoid(json) { guestApi.createSession() }
+        if (result is AppResult.Failure) cookies.clear()
+        return result
+    }
+
+    private suspend fun executeCart(
+        call: suspend () -> Response<ApiEnvelope<CartDataDto>>,
+    ): AppResult<CartView> = executeEnvelope(json, call) { it.cart.toDomainOrNull() }
+
+    private suspend fun executeMerge(
+        call: suspend () -> Response<ApiEnvelope<CartMergeDataDto>>,
+    ): AppResult<CartOutcome> = executeEnvelope(json, call) { data ->
+        data.cart.toDomainOrNull()?.let { cart ->
+            CartOutcome.Updated(cart, data.warnings.map { it.toDomain() })
+        }
+    }
+
+    private fun isAuthenticated(): Boolean = sessionManager.sessionState.value != null
+
+    private fun operationScope(): String = sessionManager.sessionState.value?.userId?.let { "user:$it" } ?: "guest"
+
+    private fun quantityError(quantity: Int): AppError? = when {
+        quantity !in 1..999_999 -> AppError(AppErrorKind.VALIDATION, code = "CART_QUANTITY_INVALID")
+        else -> null
+    }
+}
+
+private fun AppResult<CartView>.mapOf(): AppResult<CartOutcome> = when (this) {
+    is AppResult.Success -> AppResult.Success(CartOutcome.Updated(data))
+    is AppResult.Failure -> AppResult.Failure(error)
+}

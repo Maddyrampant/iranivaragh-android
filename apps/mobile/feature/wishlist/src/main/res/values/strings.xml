@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wishlist_title">علاقه\u200cمندی\u200cها</string>
+    <string name="wishlist_guest_notice">این فهرست روی دستگاه ذخیره می\u200cشود و پس از ورود با حساب ادغام می\u200cشود.</string>
+    <string name="wishlist_synced_notice">فهرست علاقه\u200cمندی\u200cها با حساب شما هماهنگ است.</string>
+    <string name="wishlist_empty">محصولی در علاقه\u200cمندی\u200cها وجود ندارد.</string>
+    <string name="wishlist_local">در انتظار همگام\u200cسازی</string>
+</resources>

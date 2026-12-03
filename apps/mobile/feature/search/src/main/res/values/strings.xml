@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">جستجو</string>
+    <string name="search_placeholder">نام محصول یا برند را جستجو کنید</string>
+    <string name="search_popular">جستجوهای پرطرفدار</string>
+    <string name="search_suggestions">پیشنهادها</string>
+    <string name="search_min_length">جستجو باید حداقل دو نویسه داشته باشد.</string>
+    <string name="search_no_results">نتیجهای یافت نشد.</string>
+    <string name="search_clear">پاک کردن جستجو</string>
+    <string name="search_new_search">جستجوی جدید</string>
+    <string name="search_corrected">آیا منظور شما «%1$s» بود؟</string>
+    <string name="search_cached_notice">نتایج ذخیره\u200cشده نمایش داده می\u200cشود. پیش از خرید دوباره بررسی می\u200cشود.</string>
+</resources>

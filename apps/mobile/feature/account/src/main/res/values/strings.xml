@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_services_title">خدمات حساب</string>
+    <string name="account_notifications">اعلان‌ها</string>
+    <string name="account_credit">اعتبار و بدهی</string>
+    <string name="account_invoices">فاکتورها</string>
+    <string name="account_support">پشتیبانی و تنظیمات</string>
+    <string name="account_custom_doors">سفارش درب</string>
+    <string name="account_blog">مقالات</string>
+    <string name="account_error">خطا در بارگذاری اطلاعات حساب</string>
+    <string name="notifications_title">اعلان‌ها</string>
+    <string name="notifications_unread">پیام‌های خوانده نشده: %1$d</string>
+    <string name="notifications_mark_all">علامتگذاری همه به عنوان خوانده</string>
+    <string name="notifications_empty">اعلانی وجود ندارد</string>
+    <string name="notifications_read">خوانده شد</string>
+    <string name="notifications_unread_action">خوانده نشده</string>
+    <string name="credit_title">اعتبار و بدهی</string>
+    <string name="credit_status">وضعیت: %1$s</string>
+    <string name="credit_outstanding">مانده بدهی</string>
+    <string name="credit_available">اعتبار قابل استفاده</string>
+    <string name="credit_overdue">سررسید گذشته</string>
+    <string name="credit_documents">اسناد</string>
+    <string name="credit_document">%1$s · %2$s</string>
+    <string name="credit_document_issued">تاریخ صدور: %1$s</string>
+    <string name="credit_returns">برگشت‌های مرتبط</string>
+    <string name="credit_empty">سندی یافت نشد</string>
+    <string name="invoices_title">فاکتورها</string>
+    <string name="invoices_empty">فاکتوری یافت نشد</string>
+    <string name="invoices_detail">جزئیات فاکتور</string>
+    <string name="invoices_open">مشاهده فاکتور</string>
+    <string name="invoices_request_pdf">درخواست PDF</string>
+    <string name="invoices_pdf_status">وضعیت PDF: %1$s</string>
+    <string name="invoices_back">بازگشت</string>
+    <string name="support_title">پشتیبانی و تنظیمات</string>
+    <string name="support_contacts">راه‌های ارتباطی</string>
+    <string name="support_helper_active">دستیار فروشگاه فعال است</string>
+    <string name="support_helper_inactive">دستیار فروشگاه غیرفعال است</string>
+    <string name="support_returns_active">سیاست برگشت اعلام شده است</string>
+    <string name="support_returns_inactive">سیاست برگشتی منتشر نشده است</string>
+    <string name="support_empty">راه ارتباطی منتشر نشده است</string>
+</resources>

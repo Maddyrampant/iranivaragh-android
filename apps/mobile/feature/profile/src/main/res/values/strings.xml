@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_title">حساب من</string>
+    <string name="profile_empty">اطلاعات حساب موجود نیست.</string>
+    <string name="profile_initialize">فعال\u200cسازی حساب مشتری</string>
+    <string name="profile_mobile">موبایل: %1$s</string>
+    <string name="profile_version">نسخه: %1$d</string>
+    <string name="profile_address">%1$s — %2$s</string>
+    <string name="profile_first_name">نام</string>
+    <string name="profile_last_name">نام خانوادگی</string>
+    <string name="profile_save">ذخیره اطلاعات</string>
+    <string name="profile_saved">تغییرات ذخیره شد.</string>
+    <string name="profile_addresses">آدرس\u200cها</string>
+    <string name="profile_sessions">نشست\u200cها</string>
+    <string name="profile_wishlist">علاقه\u200cمندی\u200cها</string>
+    <string name="profile_services">خدمات و تنظیمات</string>
+    <string name="profile_sign_out">خروج از حساب</string>
+    <string name="address_label">عنوان آدرس</string>
+    <string name="address_receiver">نام گیرنده</string>
+    <string name="address_mobile">موبایل گیرنده</string>
+    <string name="address_province">کد استان</string>
+    <string name="address_city">شهر</string>
+    <string name="address_line">آدرس کامل</string>
+    <string name="address_postal_code">کد پستی</string>
+    <string name="address_save">افزودن آدرس</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">ایرانی یراق</string>
+    <string name="home_subtitle">یراق آلات و ابزار چوب</string>
+    <string name="section_categories">دسته\u200cبندی\u200cها</string>
+    <string name="section_brands">برندها</string>
+    <string name="section_featured">محبوب\u200cترین\u200cها</string>
+    <string name="section_new_arrivals">تازه\u200cترین\u200cها</string>
+    <string name="home_empty">محصولی برای نمایش وجود ندارد.</string>
+    <string name="home_cached_notice">اطلاعات ذخیره\u200cشده نمایش داده می\u200cشود. پیش از خرید دوباره بررسی می\u200cشود.</string>
+    <string name="home_search_hint">جستجو در یراق آلات و ابزار چوب</string>
+    <string name="home_categories_subtitle">دسته\u200cبندی\u200cهای پرکاربرد</string>
+    <string name="home_brands_subtitle">برندهای موجود در فروشگاه</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="orders_title">سفارش\u200cها</string>
+    <string name="orders_empty">سفارشی ثبت نشده است.</string>
+    <string name="orders_error">امکان بارگذاری سفارش\u200cها وجود ندارد.</string>
+    <string name="order_number">شماره سفارش: %1$s</string>
+    <string name="order_status">وضعیت: %1$s</string>
+    <string name="order_total">مبلغ سفارش</string>
+    <string name="order_items">کالاها</string>
+    <string name="order_items_count">تعداد کالاها: %1$s</string>
+    <string name="order_open">مشاهده سفارش</string>
+    <string name="order_cancelled">سفارش لغو شد.</string>
+    <string name="order_payment_status">وضعیت پرداخت: %1$s</string>
+    <string name="order_pay">پرداخت</string>
+    <string name="order_cancel">لغو سفارش</string>
+    <string name="order_detail_title">جزئیات سفارش</string>
+    <string name="order_detail_error">امکان بارگذاری سفارش وجود ندارد.</string>
+    <string name="order_payment_error">امکان آغاز پرداخت وجود ندارد.</string>
+    <string name="order_uncertain">نتیجه پرداخت هنوز مشخص نیست و به\u200cصورت خودکار بررسی می\u200cشود.</string>
+    <string name="order_back">بازگشت</string>
+    <string name="payment_result_title">نتیجه پرداخت</string>
+    <string name="payment_result_paid">پرداخت با موفقیت تأیید شد.</string>
+    <string name="payment_result_replayed">پرداخت پیش\u200cتر تأیید شده و دوباره ثبت نشد.</string>
+    <string name="payment_result_after_cancel">پرداخت تأیید شد، اما سفارش پیش\u200cتر لغو شده بود. وضعیت برای بررسی ثبت شد.</string>
+    <string name="payment_result_not_paid">پرداخت تأیید نشد.</string>
+    <string name="payment_result_uncertain">تأیید پرداخت در جریان است. نتیجه به\u200cصورت خودکار بررسی می\u200cشود.</string>
+    <string name="payment_result_error">امکان بررسی نتیجه پرداخت وجود ندارد.</string>
+    <string name="payment_result_open_order">مشاهده سفارش</string>
+    <string name="payment_result_orders">بازگشت به سفارش\u200cها</string>
+</resources>

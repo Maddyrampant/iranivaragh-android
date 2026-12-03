@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shop_title">فروشگاه</string>
+    <string name="shop_subtitle">محصولات و مجموعه\u200cهای ایرانی یراق</string>
+    <string name="shop_search_hint">جستجو میان محصولات</string>
+    <string name="shop_section_categories">دسته\u200cبندی کالاها</string>
+    <string name="shop_section_brands">خرید بر پایه برند</string>
+    <string name="shop_section_offers">پیشنهادهای ویژه</string>
+    <string name="shop_section_newest">تازه رسیده\u200cها</string>
+    <string name="shop_section_bestsellers">پرفروش\u200cها</string>
+    <string name="shop_section_manual">محصولات منتخب</string>
+    <string name="shop_section_category">محصولات دسته</string>
+    <string name="shop_section_campaigns">جشنواره\u200cهای فعال</string>
+    <string name="shop_section_recent">بازدیدهای اخیر</string>
+    <string name="shop_empty_section">محصولی برای این بخش موجود نیست.</string>
+    <string name="shop_cached_notice">اطلاعات ذخیره\u200cشده نمایش داده می\u200cشود. پیش از خرید دوباره بررسی می\u200cشود.</string>
+    <string name="shop_contacts">ارتباط با فروشگاه</string>
+    <string name="shop_helper">همیار فروشگاه: %1$s</string>
+    <string name="shop_helper_on">فعال</string>
+    <string name="shop_helper_off">غیرفعال</string>
+</resources>

@@ -1,0 +1,260 @@
+package ir.iraniyaragh.core.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import ir.iraniyaragh.core.common.MoneyFormatter
+import ir.iraniyaragh.core.designsystem.IraniyaraghTheme
+import ir.iraniyaragh.core.designsystem.InStockColor
+import ir.iraniyaragh.core.designsystem.LowStockColor
+import ir.iraniyaragh.core.designsystem.PriceText
+import ir.iraniyaragh.core.designsystem.designScale
+import ir.iraniyaragh.core.model.Banner
+import ir.iraniyaragh.core.model.ProductSummary
+import ir.iraniyaragh.core.model.StockStatus
+
+@Composable
+fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scale = designScale()
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = scale.elevation),
+        shape = RoundedCornerShape(scale.radiusMd),
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().height(scale.cardImageHeight)) {
+                RemoteImage(
+                    url = ImageUrls.preferred(product.image?.sources),
+                    contentDescription = product.image?.alt?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.product_image_content_description),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (product.previousPrice != null) {
+                    Box(
+                        modifier = Modifier
+                            .padding(scale.spaceXs)
+                            .align(Alignment.TopStart)
+                            .clip(RoundedCornerShape(scale.radiusSm))
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = scale.spaceSm, vertical = scale.spaceXxs),
+                    ) {
+                        Text(
+                            text = stringResource(ir.iraniyaragh.core.designsystem.R.string.special_offer),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    }
+                }
+            }
+            Column(Modifier.padding(scale.spaceSm)) {
+                Text(
+                    text = product.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                product.startingPrice?.amount?.let {
+                    PriceText(
+                        amount = it,
+                        modifier = Modifier.padding(top = scale.spaceXs),
+                        emphasized = true,
+                    )
+                }
+                product.previousPrice?.amount?.let { previous ->
+                    Text(
+                        text = MoneyFormatter.toman(
+                            previous,
+                            stringResource(ir.iraniyaragh.core.designsystem.R.string.currency_toman),
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textDecoration = TextDecoration.LineThrough,
+                        modifier = Modifier.padding(top = scale.spaceXxs),
+                    )
+                }
+                StockBadge(
+                    status = product.stockStatus,
+                    modifier = Modifier.padding(top = scale.spaceXs),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun StockBadge(status: StockStatus, modifier: Modifier = Modifier) {
+    val scale = designScale()
+    val label = when (status) {
+        StockStatus.IN_STOCK -> R.string.stock_in_stock
+        StockStatus.LOW_STOCK -> R.string.stock_low
+        StockStatus.OUT_OF_STOCK -> R.string.stock_out
+        StockStatus.UNKNOWN -> R.string.stock_unknown
+    }
+    val container = when (status) {
+        StockStatus.IN_STOCK -> InStockColor
+        StockStatus.LOW_STOCK -> LowStockColor
+        StockStatus.OUT_OF_STOCK -> MaterialTheme.colorScheme.error
+        StockStatus.UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val content = if (status == StockStatus.UNKNOWN) {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    } else {
+        Color.White
+    }
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(scale.radiusSm))
+            .background(container)
+            .padding(horizontal = scale.spaceSm, vertical = scale.spaceXxs),
+    ) {
+        Text(
+            text = stringResource(label),
+            style = MaterialTheme.typography.labelSmall,
+            color = content,
+        )
+    }
+}
+
+@Composable
+fun ProductCardSkeleton(modifier: Modifier = Modifier) {
+    val scale = designScale()
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = scale.elevation),
+        shape = RoundedCornerShape(scale.radiusMd),
+    ) {
+        Column {
+            SkeletonBox(Modifier.fillMaxWidth().height(scale.cardImageHeight))
+            Column(Modifier.padding(scale.spaceSm)) {
+                SkeletonBox(Modifier.fillMaxWidth().height(scale.spaceMd))
+                SkeletonBox(
+                    Modifier
+                        .padding(top = scale.spaceXs)
+                        .fillMaxWidth(0.62f)
+                        .height(scale.spaceLg),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun BannerCard(banner: Banner, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scale = designScale()
+    val clickLabel = banner.ctaLabel.ifBlank { stringResource(ir.iraniyaragh.core.designsystem.R.string.action_open) }
+    Card(
+        modifier = modifier.clickable(onClickLabel = clickLabel, onClick = onClick),
+        shape = RoundedCornerShape(scale.radiusLg),
+        elevation = CardDefaults.cardElevation(defaultElevation = scale.elevation),
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            RemoteImage(
+                url = ImageUrls.forDisplay(banner.imageUrl),
+                contentDescription = banner.imageAlt.takeIf { it.isNotBlank() } ?: banner.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.68f)),
+                            startY = 0f,
+                        ),
+                    ),
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(scale.spaceMd),
+            ) {
+                if (banner.title.isNotBlank()) {
+                    Text(
+                        text = banner.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val subtitle = banner.subtitle
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.88f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (banner.ctaLabel.isNotBlank()) {
+                    Text(
+                        text = banner.ctaLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color.White,
+                        modifier = Modifier
+                            .padding(top = scale.spaceXs)
+                            .clip(RoundedCornerShape(scale.radiusSm))
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = scale.spaceSm, vertical = scale.spaceXxs),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SelectablePill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scale = designScale()
+    SuggestionChip(
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+        modifier = modifier.height(scale.touchTarget),
+    )
+}
+
+@Composable
+fun SkeletonBox(modifier: Modifier = Modifier) {
+    val scale = designScale()
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(scale.radiusSm))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ProductCardPreview() {
+    IraniyaraghTheme {
+        SkeletonBox(Modifier.fillMaxWidth().height(80.dp))
+    }
+}

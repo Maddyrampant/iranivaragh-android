@@ -1,0 +1,13 @@
+-keepattributes SourceFile,LineNumberTable,Annotation,Signature,Exceptions,*Annotation*
+-keep class ir.iraniyaragh.app.MainActivity { *; }
+-keep class ir.iraniyaragh.app.IraniyaraghApplication { *; }
+-keep class **$$serializer { *; }
+-keep class kotlinx.serialization.KSerializer
+-keep class kotlinx.serialization.json.** { *; }
+-keep @kotlinx.serialization.Serializable class * { *; }
+-keep class ir.iraniyaragh.core.network.dto.** { *; }
+-keep class ir.iraniyaragh.core.model.** { *; }
+-dontwarn com.google.errorprone.annotations.CanIgnoreReturnValue
+-dontwarn com.google.errorprone.annotations.CheckReturnValue
+-dontwarn com.google.errorprone.annotations.Immutable
+-dontwarn com.google.errorprone.annotations.RestrictedApi

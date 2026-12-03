@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="checkout_title">تسویه خرید</string>
+    <string name="checkout_province">استان</string>
+    <string name="checkout_city">شهر</string>
+    <string name="checkout_address">آدرس</string>
+    <string name="checkout_postal_code">کد پستی</string>
+    <string name="checkout_recipient">گیرنده</string>
+    <string name="checkout_mobile">شماره موبایل</string>
+    <string name="checkout_preview">دریافت نرخ ارسال</string>
+    <string name="checkout_shipping_method">روش ارسال</string>
+    <string name="checkout_place_order">ثبت سفارش</string>
+    <string name="checkout_quote_changed">قیمت یا موجودی تغییر کرده است. نرخ ارسال دوباره محاسبه شد.</string>
+    <string name="checkout_stock_conflict">موجودی کالاها تغییر کرده است. لطفاً سبد خرید را بررسی کنید.</string>
+    <string name="checkout_error">امکان تکمیل تسویه وجود ندارد.</string>
+    <string name="checkout_empty_shipping">روش ارسالی برای این آدرس یافت نشد.</string>
+    <string name="checkout_total">مبلغ نهایی سفارش</string>
+    <string name="checkout_back">بازگشت</string>
+</resources>

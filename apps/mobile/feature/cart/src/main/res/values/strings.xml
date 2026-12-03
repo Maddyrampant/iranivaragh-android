@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cart_title">سبد خرید</string>
+    <string name="cart_empty">سبد خرید شما خالی است.</string>
+    <string name="cart_load_error">امکان بارگذاری سبد خرید وجود ندارد.</string>
+    <string name="cart_quote_changed">قیمت\u200cها تغییر کرده\u200cاند. لطفاً سبد خرید را دوباره بررسی کنید.</string>
+    <string name="cart_stock_conflict">موجودی برخی کالاها تغییر کرده است.</string>
+    <string name="cart_merge_warning">برخی مقادیر هنگام ادغام سبد مهمان تنظیم شدند.</string>
+    <string name="cart_coupon_hint">کد تخفیف</string>
+    <string name="cart_coupon_apply">اعمال کد</string>
+    <string name="cart_coupon_remove">حذف کد تخفیف</string>
+    <string name="cart_coupon_error">کد تخفیف قابل استفاده نیست.</string>
+    <string name="cart_checkout">ادامه خرید</string>
+    <string name="cart_increase">افزایش تعداد</string>
+    <string name="cart_decrease">کاهش تعداد</string>
+    <string name="cart_remove">حذف کالا</string>
+    <string name="cart_subtotal">جمع کالاها</string>
+    <string name="cart_shipping">هزینه ارسال</string>
+    <string name="cart_total">مبلغ قابل پرداخت</string>
+    <string name="cart_retry">تلاش مجدد</string>
+</resources>

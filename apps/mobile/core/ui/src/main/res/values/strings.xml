@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stock_in_stock">موجود</string>
+    <string name="stock_low">موجودی کم</string>
+    <string name="stock_out">ناموجود</string>
+    <string name="stock_unknown">وضعیت موجودی نامشخص</string>
+    <string name="product_image_content_description">تصویر محصول</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_title">کاتالوگ</string>
+    <string name="catalog_sort_title">مرتب\u200cسازی</string>
+    <string name="catalog_filter_title">فیلترها</string>
+    <string name="catalog_filters_with_count">فیلترها (%1$d)</string>
+    <string name="catalog_available">فقط موجودها</string>
+    <string name="catalog_discounted">فقط تخفیف\u200cدارها</string>
+    <string name="catalog_sort_newest">جدیدترین</string>
+    <string name="catalog_sort_popular">محبوب\u200cترین</string>
+    <string name="catalog_sort_price_asc">قیمت: کم به زیاد</string>
+    <string name="catalog_sort_price_desc">قیمت: زیاد به کم</string>
+    <string name="catalog_sort_name">نام</string>
+    <string name="catalog_clear_filters">پاک کردن فیلترها</string>
+    <string name="catalog_no_results">محصولی با این فیلترها یافت نشد.</string>
+    <string name="catalog_cached_notice">اطلاعات ذخیره\u200cشده نمایش داده می\u200cشود. پیش از خرید دوباره بررسی می\u200cشود.</string>
+    <string name="catalog_attributes">ویژگی\u200cها</string>
+    <string name="categories_title">دسته\u200cبندی کالاها</string>
+    <string name="categories_intro">از دستهٔ مورد نظرتان شروع کنید و کالاهای مناسب پروژه را پیدا کنید.</string>
+    <string name="categories_search_label">جستجو در دسته\u200cبندی\u200cها</string>
+    <string name="categories_search_clear">پاک کردن جستجو</string>
+    <string name="categories_search_empty">دسته\u200cای با این نام پیدا نشد. عبارت دیگری را امتحان کنید.</string>
+    <string name="categories_empty">هنوز دسته\u200cبندی منتشرشده\u200cای وجود ندارد.</string>
+    <string name="categories_error">دسته\u200cبندی\u200cها دریافت نشدند.</string>
+    <string name="categories_partial_error">بخشی از دسته\u200cبندی\u200cها یا برندها دریافت نشد.</string>
+    <string name="categories_view_products">مشاهده کالاها</string>
+    <string name="categories_brands_title">برندها</string>
+    <string name="categories_brands_subtitle">کالاها را بر اساس برند پیدا کنید.</string>
+</resources>

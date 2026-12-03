@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="product_description">توضیحات و راهنمای محصول</string>
+    <string name="product_gallery">تصاویر محصول</string>
+    <string name="product_gallery_count">تصویر %1$d از %2$d</string>
+    <string name="product_no_variants">تنوع فعالی برای این محصول موجود نیست.</string>
+    <string name="product_cached_notice">اطلاعات ذخیره\u200cشده نمایش داده می\u200cشود. موجودی و قیمت دوباره بررسی می\u200cشود.</string>
+    <string name="product_brand">برند: %1$s</string>
+    <string name="product_category">دسته: %1$s</string>
+    <string name="product_stock">وضعیت موجودی: %1$s</string>
+    <string name="product_reviews">نظرات محصول</string>
+    <string name="product_reviews_summary">%1$s از ۵ · %2$s نظر</string>
+    <string name="product_empty">اطلاعات محصول در دسترس نیست.</string>
+
+    <string name="product_purchase">خرید</string>
+    <string name="product_price_each">قیمت هر عدد</string>
+    <string name="product_price_unavailable">قیمت در دسترس نیست</string>
+    <string name="product_discount">٪%1$d تخفیف</string>
+    <string name="product_select_variant">انتخاب تنوع</string>
+    <string name="product_no_purchasable_variant">تنوع قابل فروشی برای این محصول وجود ندارد.</string>
+    <string name="product_add_to_cart">افزودن به سبد خرید</string>
+    <string name="product_unavailable">ناموجود</string>
+    <string name="product_view_cart">مشاهده سبد</string>
+    <string name="product_quantity">تعداد</string>
+    <string name="product_increase">افزایش تعداد</string>
+    <string name="product_decrease">کاهش تعداد</string>
+    <string name="product_remove_from_cart">حذف از سبد</string>
+    <string name="product_shipping_note">هزینه ارسال پس از ثبت آدرس محاسبه می\u200cشود.</string>
+    <string name="product_added_notice">به سبد خرید افزوده شد.</string>
+    <string name="product_quantity_updated_notice">تعداد کالا در سبد خرید به\u200cروزرسانی شد.</string>
+    <string name="product_removed_notice">کالا از سبد خرید حذف شد.</string>
+    <string name="product_quote_changed_notice">قیمت\u200cها تغییر کرده\u200cاند. لطفاً سبد خرید را دوباره بررسی کنید.</string>
+    <string name="product_stock_conflict_notice">موجودی این کالا تغییر کرده است. تعداد سبد خرید را بررسی کنید.</string>
+    <string name="product_adjusted_notice">برخی مقادیر سبد خرید بر اساس موجودی تنظیم شدند.</string>
+    <string name="product_cart_error">به\u200cروزرسانی سبد خرید انجام نشد؛ دوباره تلاش کنید.</string>
+    <string name="product_wishlist_add">افزودن به علاقه\u200cمندی\u200cها</string>
+    <string name="product_wishlist_remove">حذف از علاقه\u200cمندی\u200cها</string>
+    <string name="product_wishlist_error">ذخیرهٔ علاقه\u200cمندی انجام نشد؛ دوباره تلاش کنید.</string>
+    <string name="product_specs">مشخصات تنوع انتخاب\u200cشده</string>
+    <string name="product_dimension_length">طول: %1$s سانتی\u200cمتر</string>
+    <string name="product_dimension_width">عرض: %1$s سانتی\u200cمتر</string>
+    <string name="product_dimension_height">ارتفاع: %1$s سانتی\u200cمتر</string>
+    <string name="product_dismiss">بستن</string>
+</resources>

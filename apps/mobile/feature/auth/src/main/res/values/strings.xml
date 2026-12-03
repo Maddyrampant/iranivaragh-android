@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_title">ورود به حساب</string>
+    <string name="auth_subtitle">کد تأیید تک\u200cبار مصرف به شماره موبایل شما ارسال می\u200cشود.</string>
+    <string name="auth_mobile">شماره موبایل</string>
+    <string name="auth_request_otp">دریافت کد تأیید</string>
+    <string name="auth_otp_code">کد تأیید</string>
+    <string name="auth_device_name">نام دستگاه (اختیاری)</string>
+    <string name="auth_verify_otp">تأیید و ورود</string>
+    <string name="auth_delivery_status">ارسال کد ممکن است نامشخص باشد؛ در صورت عدم دریافت، دوباره تلاش کنید.</string>
+    <string name="error_invalid_mobile">شماره موبایل معتبر نیست.</string>
+    <string name="error_invalid_code">کد تأیید باید شش رقم باشد.</string>
+    <string name="error_no_challenge">ابتدا کد تأیید را درخواست کنید.</string>
+    <string name="sessions_title">نشست\u200cهای فعال</string>
+    <string name="sessions_empty">نشست فعالی یافت نشد.</string>
+    <string name="sessions_unknown_device">دستگاه نامشخص</string>
+    <string name="sessions_created_at">ایجادشده: %1$s</string>
+    <string name="sessions_current">نشست فعلی</string>
+    <string name="sessions_revoke">بستن نشست</string>
+    <string name="sessions_sign_out_current">خروج</string>
+</resources>

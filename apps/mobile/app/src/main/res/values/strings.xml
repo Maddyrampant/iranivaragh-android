@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ایرانی یراق</string>
+    <string name="app_subtitle">یراق آلات و ابزار چوب</string>
+    <string name="action_back">بازگشت</string>
+    <string name="action_more">بیشتر</string>
+    <string name="nav_home">خانه</string>
+    <string name="nav_shop">فروشگاه</string>
+    <string name="nav_categories">دسته\u200cبندی</string>
+    <string name="nav_search">جستجو</string>
+    <string name="nav_cart">سبد خرید</string>
+    <string name="nav_account">حساب من</string>
+    <string name="nav_orders">سفارش\u200cها</string>
+    <string name="nav_services">خدمات حساب</string>
+    <string name="nav_blog">وبلاگ</string>
+    <string name="nav_about">دربارهٔ ما</string>
+    <string name="nav_contact">تماس و پشتیبانی</string>
+    <string name="nav_help">مرکز راهنما</string>
+    <string name="coming_soon">این بخش به زودی در دسترس قرار می\u200cگیرد.</string>
+    <string name="product_placeholder">جزئیات محصول به زودی نمایش داده می\u200cشود.</string>
+    <string name="legal_privacy">حریم خصوصی</string>
+    <string name="legal_terms">قوانین فروش</string>
+    <string name="legal_disclosure">اطلاعات فروشنده</string>
+</resources>

@@ -1,0 +1,214 @@
+package ir.iraniyaragh.feature.cart
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.iraniyaragh.core.common.MoneyFormatter
+import ir.iraniyaragh.core.designsystem.ErrorRow
+import ir.iraniyaragh.core.designsystem.IraniyaraghTokens
+import ir.iraniyaragh.core.designsystem.LoadingRow
+import ir.iraniyaragh.core.designsystem.PriceText
+
+@Composable
+fun CartRoute(
+    onCheckoutClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val viewModel: CartViewModel = hiltViewModel()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    CartScreen(
+        state = state,
+        onReload = viewModel::load,
+        onSetQuantity = viewModel::setQuantity,
+        onRemove = viewModel::remove,
+        onCouponChange = viewModel::onCouponChange,
+        onApplyCoupon = viewModel::applyCoupon,
+        onRemoveCoupon = viewModel::removeCoupon,
+        onDismissError = viewModel::dismissError,
+        onDismissNotice = viewModel::dismissNotice,
+        onCheckoutClick = onCheckoutClick,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun CartScreen(
+    state: CartUiState,
+    onReload: () -> Unit,
+    onSetQuantity: (String, Int) -> Unit,
+    onRemove: (String) -> Unit,
+    onCouponChange: (String) -> Unit,
+    onApplyCoupon: () -> Unit,
+    onRemoveCoupon: () -> Unit,
+    onDismissError: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onCheckoutClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(IraniyaraghTokens.SpacingMd),
+        verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingMd),
+    ) {
+        Text(stringResource(R.string.cart_title), style = MaterialTheme.typography.headlineMedium)
+        if (state.isLoading) LoadingRow()
+        state.error?.let {
+            ErrorRow(stringResource(R.string.cart_load_error), onDismissError)
+        }
+        state.notice?.let { notice ->
+            val message = when (notice) {
+                CartNotice.QuoteChanged -> stringResource(R.string.cart_quote_changed)
+                CartNotice.StockConflict -> stringResource(R.string.cart_stock_conflict)
+                is CartNotice.MergeWarnings -> stringResource(R.string.cart_merge_warning)
+                CartNotice.CouponRejected -> stringResource(R.string.cart_coupon_error)
+            }
+            ErrorRow(message, onDismissNotice)
+        }
+        val cart = state.cart
+        if (cart == null) {
+            if (!state.isLoading) {
+                Text(stringResource(R.string.cart_empty), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onReload, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.cart_retry))
+                }
+            }
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm),
+        ) {
+            items(cart.lines, key = { it.variantId }) { line ->
+                CartLineRow(
+                    title = line.title,
+                    sku = line.sku,
+                    quantity = line.quantity,
+                    price = MoneyFormatter.toman(line.lineTotal.amount, stringResource(ir.iraniyaragh.core.designsystem.R.string.currency_toman)),
+                    enabled = !state.isMutating,
+                    decreaseLabel = stringResource(R.string.cart_decrease),
+                    increaseLabel = stringResource(R.string.cart_increase),
+                    removeLabel = stringResource(R.string.cart_remove),
+                    onIncrease = { onSetQuantity(line.variantId, line.quantity + 1) },
+                    onDecrease = { onSetQuantity(line.variantId, line.quantity - 1) },
+                    onRemove = { onRemove(line.variantId) },
+                )
+            }
+            item {
+                OutlinedTextField(
+                    value = state.couponCode,
+                    onValueChange = onCouponChange,
+                    label = { Text(stringResource(R.string.cart_coupon_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !state.isMutating,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm)) {
+                    Button(onClick = onApplyCoupon, enabled = !state.isMutating && state.couponCode.isNotBlank()) {
+                        Text(stringResource(R.string.cart_coupon_apply))
+                    }
+                    if (cart.promotion?.couponCode != null) {
+                        OutlinedButton(onClick = onRemoveCoupon, enabled = !state.isMutating) {
+                            Text(stringResource(R.string.cart_coupon_remove))
+                        }
+                    }
+                }
+                cart.promotion?.couponError?.message?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(IraniyaraghTokens.SpacingMd),
+                verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingXs),
+            ) {
+                TotalRow(stringResource(R.string.cart_subtotal), cart.quote.subtotal.amount)
+                TotalRow(stringResource(R.string.cart_shipping), cart.quote.shipping.amount)
+                TotalRow(stringResource(R.string.cart_total), cart.quote.total.amount)
+            }
+        }
+        Button(
+            onClick = onCheckoutClick,
+            enabled = cart.lines.isNotEmpty() && !state.isMutating,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.cart_checkout))
+        }
+    }
+}
+
+@Composable
+private fun CartLineRow(
+    title: String,
+    sku: String,
+    quantity: Int,
+    price: String,
+    enabled: Boolean,
+    decreaseLabel: String,
+    increaseLabel: String,
+    removeLabel: String,
+    onIncrease: () -> Unit,
+    onDecrease: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(IraniyaraghTokens.SpacingSm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(sku, style = MaterialTheme.typography.bodySmall)
+                Text(price, style = MaterialTheme.typography.bodyMedium)
+            }
+            OutlinedButton(
+                onClick = onDecrease,
+                enabled = enabled && quantity > 1,
+                modifier = Modifier.semantics { contentDescription = decreaseLabel },
+            ) { Text("−") }
+            Text(quantity.toString())
+            OutlinedButton(
+                onClick = onIncrease,
+                enabled = enabled && quantity < 999_999,
+                modifier = Modifier.semantics { contentDescription = increaseLabel },
+            ) { Text("+") }
+            OutlinedButton(
+                onClick = onRemove,
+                enabled = enabled,
+                modifier = Modifier.semantics { contentDescription = removeLabel },
+            ) { Text(removeLabel) }
+        }
+    }
+}
+
+@Composable
+private fun TotalRow(label: String, amount: java.math.BigInteger) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        PriceText(amount = amount)
+    }
+}
