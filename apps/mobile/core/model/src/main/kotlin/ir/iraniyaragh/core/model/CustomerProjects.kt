@@ -19,8 +19,13 @@ data class CustomerProject(
     val items: List<CustomerProjectItem>,
 )
 
+data class ProjectQuantity(val variantId: String, val quantity: Int)
+
 interface CustomerProjectsRepository {
     suspend fun projects(): AppResult<List<CustomerProject>>
     suspend fun saveCart(title: String, cartVersion: Int): AppResult<CustomerProject>
     suspend fun addToCart(id: String, expectedVersion: Int): AppResult<CartView>
+    suspend fun duplicate(id: String, expectedVersion: Int, title: String): AppResult<CustomerProject>
+    suspend fun edit(id: String, expectedVersion: Int, title: String, items: List<ProjectQuantity>): AppResult<CustomerProject>
+    suspend fun remove(id: String, expectedVersion: Int): AppResult<Unit>
 }

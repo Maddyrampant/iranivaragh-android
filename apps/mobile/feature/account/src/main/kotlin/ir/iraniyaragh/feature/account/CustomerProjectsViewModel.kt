@@ -9,6 +9,7 @@ import ir.iraniyaragh.core.common.AppResult
 import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CustomerProject
 import ir.iraniyaragh.core.model.CustomerProjectsRepository
+import ir.iraniyaragh.core.model.ProjectQuantity
 import ir.iraniyaragh.core.model.SessionIdentity
 import ir.iraniyaragh.core.model.SessionManager
 import javax.inject.Inject
@@ -29,7 +30,11 @@ data class CustomerProjectsState(
     val savedTitle: String? = null,
     val addedTitle: String? = null,
     val addedProjectId: String? = null,
+    val projectChange: ProjectChange? = null,
+    val changeCounter: Int = 0,
 )
+
+enum class ProjectChange { EDITED, COPIED, REMOVED }
 
 @HiltViewModel
 class CustomerProjectsViewModel @Inject constructor(
@@ -71,6 +76,10 @@ class CustomerProjectsViewModel @Inject constructor(
         }
     }
 
+    fun clearActionError() {
+        _state.update { it.copy(actionError = null) }
+    }
+
     fun onTitle(value: String) {
         if (value.length <= 100) _state.update { it.copy(titleDraft = value, actionError = null) }
     }
@@ -108,6 +117,33 @@ class CustomerProjectsViewModel @Inject constructor(
         )
     }
 
+    fun duplicate(project: CustomerProject, title: String) {
+        if (_state.value.projects?.any { it.id == project.id && it.version == project.version } != true) return
+        mutate(
+            request = { repository.duplicate(project.id, project.version, title) },
+            apply = { copy(projects = listOf(it) + projects.orEmpty(), projectChange = ProjectChange.COPIED,
+                changeCounter = changeCounter + 1) },
+        )
+    }
+
+    fun edit(project: CustomerProject, title: String, items: List<ProjectQuantity>) {
+        if (_state.value.projects?.any { it.id == project.id && it.version == project.version } != true) return
+        mutate(
+            request = { repository.edit(project.id, project.version, title, items) },
+            apply = { copy(projects = listOf(it) + projects.orEmpty().filterNot { row -> row.id == project.id },
+                projectChange = ProjectChange.EDITED, changeCounter = changeCounter + 1) },
+        )
+    }
+
+    fun remove(project: CustomerProject) {
+        if (_state.value.projects?.any { it.id == project.id && it.version == project.version } != true) return
+        mutate(
+            request = { repository.remove(project.id, project.version) },
+            apply = { copy(projects = projects.orEmpty().filterNot { it.id == project.id },
+                projectChange = ProjectChange.REMOVED, changeCounter = changeCounter + 1) },
+        )
+    }
+
     private fun <T> mutate(
         request: suspend () -> AppResult<T>,
         apply: CustomerProjectsState.(T) -> CustomerProjectsState,
@@ -115,7 +151,7 @@ class CustomerProjectsViewModel @Inject constructor(
         val session = identity.value ?: return
         val current = _state.value
         if (current.identity != session || current.loading || current.busy || current.projects == null) return
-        _state.update { it.copy(busy = true, actionError = null, savedTitle = null, addedTitle = null, addedProjectId = null) }
+        _state.update { it.copy(busy = true, actionError = null, savedTitle = null, addedTitle = null, addedProjectId = null, projectChange = null) }
         activeCall = viewModelScope.launch {
             val result = request()
             if (identity.value != session) return@launch

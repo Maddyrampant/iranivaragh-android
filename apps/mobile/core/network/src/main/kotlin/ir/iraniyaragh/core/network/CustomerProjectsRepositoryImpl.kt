@@ -8,6 +8,7 @@ import ir.iraniyaragh.core.model.CustomerProject
 import ir.iraniyaragh.core.model.CustomerProjectItem
 import ir.iraniyaragh.core.model.CustomerProjectsRepository
 import ir.iraniyaragh.core.model.IdempotencyStore
+import ir.iraniyaragh.core.model.ProjectQuantity
 import ir.iraniyaragh.core.model.SessionIdentity
 import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.network.dto.ApiEnvelope
@@ -24,7 +25,9 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Headers
+import retrofit2.http.HTTP
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 
 interface CustomerProjectsApi {
@@ -37,6 +40,24 @@ interface CustomerProjectsApi {
     suspend fun save(
         @Header("Idempotency-Key") key: String, @Body body: SaveCustomerProjectDto,
     ): Response<ApiEnvelope<CustomerProjectEnvelopeDto>>
+
+    @POST("customers/me/projects/{id}/duplicate")
+    @Headers("Cache-Control: no-store")
+    suspend fun duplicate(
+        @Path("id") id: String, @Header("Idempotency-Key") key: String, @Body body: DuplicateProjectDto,
+    ): Response<ApiEnvelope<CustomerProjectEnvelopeDto>>
+
+    @PUT("customers/me/projects/{id}")
+    @Headers("Cache-Control: no-store")
+    suspend fun edit(
+        @Path("id") id: String, @Header("Idempotency-Key") key: String, @Body body: EditProjectDto,
+    ): Response<ApiEnvelope<CustomerProjectEnvelopeDto>>
+
+    @HTTP(method = "DELETE", path = "customers/me/projects/{id}", hasBody = true)
+    @Headers("Cache-Control: no-store")
+    suspend fun remove(
+        @Path("id") id: String, @Header("Idempotency-Key") key: String, @Body body: ProjectVersionDto,
+    ): Response<ApiEnvelope<RemovedProjectDto>>
 
     @POST("customers/me/projects/{id}/cart")
     @Headers("Cache-Control: no-store")
@@ -55,9 +76,17 @@ interface CustomerProjectsApi {
 )
 @Serializable data class SaveCustomerProjectDto(val title: String, val cartVersion: Int)
 @Serializable data class ProjectVersionDto(val expectedVersion: Int)
+@Serializable data class DuplicateProjectDto(val title: String, val expectedVersion: Int)
+@Serializable data class ProjectQuantityDto(val variantId: String, val quantity: Int)
+@Serializable data class EditProjectDto(val title: String, val expectedVersion: Int, val items: List<ProjectQuantityDto>)
+@Serializable data class RemovedProjectDto(val id: String)
 
 internal const val PROJECT_SAVE_KIND = "PROJECT_SAVE"
 internal const val PROJECT_CART_KIND = "PROJECT_CART"
+internal const val PROJECT_COPY_KIND = "PROJECT_COPY"
+internal const val PROJECT_EDIT_KIND = "PROJECT_EDIT"
+internal const val PROJECT_REMOVE_KIND = "PROJECT_REMOVE"
+private const val PROJECT_SAFE_REPLAY_MS = 50L * 60L * 1_000L
 private val projectId = Regex("[A-Za-z0-9_-]{1,191}")
 
 class CustomerProjectsRepositoryImpl @Inject constructor(
@@ -80,9 +109,48 @@ class CustomerProjectsRepositoryImpl @Inject constructor(
         if (cartVersion < 0) return invalid()
         val input = SaveCustomerProjectDto(cleanTitle, cartVersion)
         val fingerprint = digest("$cartVersion:$cleanTitle")
-        return confirmedWrite(PROJECT_SAVE_KIND, fingerprint, 50L * 60L * 1_000L) { key, _ ->
+        return confirmedWrite(PROJECT_SAVE_KIND, fingerprint, PROJECT_SAFE_REPLAY_MS) { key, _ ->
             executeEnvelope(json, { api.save(key, input) }) {
                 it.project.toDomainOrNull()?.takeIf { project -> project.title == cleanTitle && project.items.isNotEmpty() }
+            }
+        }
+    }
+
+    override suspend fun duplicate(id: String, expectedVersion: Int, title: String): AppResult<CustomerProject> {
+        val clean = checkedProjectTitle(title) ?: return invalid()
+        if (!projectId.matches(id) || expectedVersion < 1) return invalid()
+        val body = DuplicateProjectDto(clean, expectedVersion)
+        val fingerprint = digest("$id:$expectedVersion:$clean")
+        return confirmedWrite(PROJECT_COPY_KIND, fingerprint, PROJECT_SAFE_REPLAY_MS) { key, _ ->
+            executeEnvelope(json, { api.duplicate(id, key, body) }) {
+                it.project.toDomainOrNull()?.takeIf { project -> project.id != id && project.title == clean }
+            }
+        }
+    }
+
+    override suspend fun edit(
+        id: String, expectedVersion: Int, title: String, items: List<ProjectQuantity>,
+    ): AppResult<CustomerProject> {
+        val clean = checkedProjectTitle(title) ?: return invalid()
+        if (!projectId.matches(id) || expectedVersion < 1 || expectedVersion == Int.MAX_VALUE) return invalid()
+        val quantities = projectQuantitiesOrNull(items) ?: return invalid()
+        val body = EditProjectDto(clean, expectedVersion, quantities)
+        val fingerprint = digest(id + ":" + json.encodeToString(EditProjectDto.serializer(), body))
+        return confirmedWrite(PROJECT_EDIT_KIND, fingerprint, PROJECT_SAFE_REPLAY_MS) { key, _ ->
+            executeEnvelope(json, { api.edit(id, key, body) }) {
+                it.project.toDomainOrNull()?.takeIf { project ->
+                    project.id == id && project.title == clean && project.version == expectedVersion + 1 &&
+                        project.items.map { row -> ProjectQuantityDto(row.variantId, row.quantity) }.toSet() == quantities.toSet()
+                }
+            }
+        }
+    }
+
+    override suspend fun remove(id: String, expectedVersion: Int): AppResult<Unit> {
+        if (!projectId.matches(id) || expectedVersion < 1) return invalid()
+        return confirmedWrite(PROJECT_REMOVE_KIND, "$id:$expectedVersion", PROJECT_SAFE_REPLAY_MS) { key, _ ->
+            executeEnvelope(json, { api.remove(id, key, ProjectVersionDto(expectedVersion)) }) {
+                Unit.takeIf { _ -> it.id == id }
             }
         }
     }
@@ -152,4 +220,11 @@ internal fun CustomerProjectDto.toDomainOrNull(): CustomerProject? {
         CustomerProjectItem(it.variantId, it.quantity, it.sku, it.title, it.productSlug?.takeIf(String::isNotBlank))
     }
     return CustomerProject(id, title, version, date, entries)
+}
+
+internal fun projectQuantitiesOrNull(items: List<ProjectQuantity>): List<ProjectQuantityDto>? {
+    if (items.size > 100 || items.map { it.variantId }.distinct().size != items.size ||
+        items.any { !projectId.matches(it.variantId) || it.quantity !in 1..999_999 }
+    ) return null
+    return items.sortedBy { it.variantId }.map { ProjectQuantityDto(it.variantId, it.quantity) }
 }
