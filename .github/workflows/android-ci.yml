@@ -34,7 +34,8 @@ jobs:
       - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          # Keep one clean-run gate independent of restored Gradle state.
+          cache-disabled: true
       - name: Install pinned Android SDK packages
         run: bash scripts/ci-android-sdk.sh
       - name: Verify the CI audit itself
