@@ -30,6 +30,16 @@ interface CommerceAlertsApi {
     @Headers("Cache-Control: no-store")
     suspend fun preferences(): Response<ApiEnvelope<CommerceAlertEnvelopeDto>>
 
+    @GET("notifications/campaigns/me")
+    @Headers("Cache-Control: no-store")
+    suspend fun campaignConsent(): Response<ApiEnvelope<CommerceAlertToggleDto>>
+
+    @PUT("notifications/campaigns/me")
+    @Headers("Cache-Control: no-store")
+    suspend fun setCampaignConsent(
+        @Header("Idempotency-Key") key: String, @Body body: CommerceAlertToggleDto,
+    ): Response<ApiEnvelope<CommerceAlertToggleDto>>
+
     @PUT("notifications/commerce/cart")
     @Headers("Cache-Control: no-store")
     suspend fun cart(
@@ -69,6 +79,19 @@ class CommerceAlertsRepositoryImpl @Inject constructor(
         return if (sessions.sessionState.value == session) result else signedOut()
     }
 
+    override suspend fun campaignConsent(): AppResult<Boolean> {
+        val session = sessions.sessionState.value ?: return signedOut()
+        val result = executeEnvelope(json, { api.campaignConsent() }) { it.enabled }
+        return if (sessions.sessionState.value == session) result else signedOut()
+    }
+
+    override suspend fun setCampaignConsent(enabled: Boolean): AppResult<Boolean> =
+        change("inbox-campaign-consent", enabled) { key ->
+            executeEnvelope(json, { api.setCampaignConsent(key, CommerceAlertToggleDto(enabled)) }) { dto ->
+                dto.enabled.takeIf { it == enabled }
+            }
+        }
+
     override suspend fun setCart(enabled: Boolean): AppResult<CommerceAlertPreferences> =
         change("cart", enabled) { key ->
             executeEnvelope(json, { api.cart(key, CommerceAlertToggleDto(enabled)) }) { dto ->
@@ -85,9 +108,9 @@ class CommerceAlertsRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun change(
-        scope: String, enabled: Boolean, send: suspend (String) -> AppResult<CommerceAlertPreferences>,
-    ): AppResult<CommerceAlertPreferences> {
+    private suspend fun <T> change(
+        scope: String, enabled: Boolean, send: suspend (String) -> AppResult<T>,
+    ): AppResult<T> {
         val session = sessions.sessionState.value ?: return signedOut()
         return lock.withLock {
             if (sessions.sessionState.value != session) return@withLock signedOut()

@@ -138,4 +138,9 @@
     <string name="alert_open_related">مشاهدهٔ مورد مرتبط</string>
     <string name="notifications_sign_in_hint">برای دیدن اعلان‌های حساب خود وارد شوید.</string>
     <string name="notifications_older">نمایش اعلان‌های قدیمی‌تر</string>
+    <string name="inbox_campaign_consent_title">پیشنهادها در صندوق اعلان</string>
+    <string name="inbox_campaign_consent_info">اختیاری است. می‌توانید دریافت پیام پیشنهادها را جدا از اعلان سفارش و پرداخت روشن یا خاموش کنید.</string>
+    <string name="inbox_campaign_opt_in">دریافت پیام پیشنهادها را فعال کن</string>
+    <string name="inbox_campaign_opt_out">دریافت پیام پیشنهادها را قطع کن</string>
+    <string name="inbox_campaign_consent_error">وضعیت دریافت پیام‌ها تأیید نشد.</string>
 </resources>

@@ -17,6 +17,8 @@ data class CommerceAlertPreferences(
 
 interface CommerceAlertsRepository {
     suspend fun preferences(): AppResult<CommerceAlertPreferences>
+    suspend fun campaignConsent(): AppResult<Boolean>
+    suspend fun setCampaignConsent(enabled: Boolean): AppResult<Boolean>
     suspend fun setCart(enabled: Boolean): AppResult<CommerceAlertPreferences>
     suspend fun setWatch(variantId: String, kind: CommerceWatchKind, enabled: Boolean): AppResult<CommerceAlertPreferences>
 }

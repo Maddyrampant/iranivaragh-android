@@ -94,6 +94,38 @@ class CommerceAlertsContractTest {
         }
     }
 
+    @Test fun inboxMarketingConsentIsReadOnlyUntilAnExplicitOptInOrOptOut() = runTest {
+        val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+        val session = FakeSessionManager()
+        MockWebServer().use { server ->
+            server.start()
+            val api = Retrofit.Builder().baseUrl(server.url("/api/v1/"))
+                .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+                .build().create(CommerceAlertsApi::class.java)
+            val repository = CommerceAlertsRepositoryImpl(api, json, session, RecordingStore())
+            assertTrue(repository.campaignConsent() is AppResult.Failure)
+            assertTrue(repository.setCampaignConsent(true) is AppResult.Failure)
+            assertEquals(0, server.requestCount)
+            session.establish(NativeSession(AccessToken("fixture-access-token"), RefreshToken("fixture-refresh-token"),
+                Instant.parse("2026-12-16T00:00:00Z"), fakePrincipal()))
+            server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"enabled":false}}""").build())
+            assertEquals(false, (repository.campaignConsent() as AppResult.Success).data)
+            val read = server.takeRequest()
+            assertEquals("GET", read.method)
+            assertEquals("/api/v1/notifications/campaigns/me", read.target)
+            assertEquals(1, server.requestCount)
+            server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"enabled":true}}""").build())
+            assertEquals(true, (repository.setCampaignConsent(true) as AppResult.Success).data)
+            val write = server.takeRequest()
+            assertEquals("PUT", write.method)
+            assertEquals("/api/v1/notifications/campaigns/me", write.target)
+            assertEquals(json.parseToJsonElement("""{"enabled":true}"""), json.parseToJsonElement(write.body?.utf8().orEmpty()))
+            assertNotNull(write.headers["Idempotency-Key"])
+            server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"enabled":true}}""").build())
+            assertTrue(repository.setCampaignConsent(false) is AppResult.Failure)
+        }
+    }
+
     private class RecordingStore : IdempotencyStore {
         val values = linkedMapOf<String, IdempotencyOperation>()
         override suspend fun reserve(kind: String, scope: String, fingerprint: String, payload: String): IdempotencyOperation {

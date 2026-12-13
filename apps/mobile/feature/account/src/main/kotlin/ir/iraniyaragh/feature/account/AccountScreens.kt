@@ -89,7 +89,10 @@ fun NotificationsRoute(
         onLoadMore = viewModel::loadMore,
         modifier = modifier,
         onOpenCommerceAlert = onOpenCommerceAlert,
-        cartReminder = { CartCommerceReminderControls() },
+        inboxSettings = {
+            CartCommerceReminderControls()
+            InboxCampaignConsentControls()
+        },
     )
 }
 
@@ -253,7 +256,7 @@ fun NotificationsScreen(
     onSetRead: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
-    cartReminder: @Composable () -> Unit = {},
+    inboxSettings: @Composable () -> Unit = {},
     onLoadMore: () -> Unit = {},
 ) {
     val scale = designScale()
@@ -277,7 +280,7 @@ fun NotificationsScreen(
         ) {
             Text(stringResource(R.string.notifications_mark_all))
         }
-        cartReminder()
+        inboxSettings()
         val items = state.page?.items.orEmpty()
         if (items.isEmpty() && !state.isLoading && state.error == null) {
             EmptyState(
