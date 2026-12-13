@@ -30,6 +30,7 @@ import ir.iraniyaragh.core.designsystem.SectionHeader
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.core.designsystem.errorLabel
 import ir.iraniyaragh.core.model.HomeContent
+import ir.iraniyaragh.core.model.ProductSummary
 import ir.iraniyaragh.core.ui.BannerCard
 import ir.iraniyaragh.core.ui.CarouselRow
 import ir.iraniyaragh.core.ui.ProductCard
@@ -43,6 +44,8 @@ fun HomeRoute(
     onSearchClick: () -> Unit,
     onShopClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onQuickCart: ((ProductSummary) -> Unit)? = null,
+    pendingCartProduct: String? = null,
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -55,6 +58,8 @@ fun HomeRoute(
         onSearchClick = onSearchClick,
         onShopClick = onShopClick,
         modifier = modifier,
+        onQuickCart = onQuickCart,
+        pendingCartProduct = pendingCartProduct,
     )
 }
 
@@ -68,6 +73,8 @@ fun HomeScreen(
     onSearchClick: () -> Unit,
     onShopClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onQuickCart: ((ProductSummary) -> Unit)? = null,
+    pendingCartProduct: String? = null,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val content = state.content
@@ -80,6 +87,8 @@ fun HomeScreen(
                 onCategoryClick = onCategoryClick,
                 onBrandClick = onBrandClick,
                 onShopClick = onShopClick,
+                onQuickCart = onQuickCart,
+                pendingCartProduct = pendingCartProduct,
             )
             state.error != null -> ErrorRow(message = errorLabel(state.error), onRetry = onRetry)
             state.isLoading -> LoadingRow()
@@ -101,6 +110,8 @@ private fun HomeContentList(
     onCategoryClick: (String) -> Unit,
     onBrandClick: (String) -> Unit,
     onShopClick: () -> Unit,
+    onQuickCart: ((ProductSummary) -> Unit)?,
+    pendingCartProduct: String?,
 ) {
     val scale = designScale()
     LazyVerticalGrid(
@@ -179,6 +190,9 @@ private fun HomeContentList(
                             product = product,
                             onClick = { onProductClick(product.slug) },
                             modifier = Modifier.width(scale.cardWidth),
+                            onQuickCart = onQuickCart?.let { add -> { add(product) } },
+                            quickCartBusy = pendingCartProduct == product.id,
+                            quickCartEnabled = pendingCartProduct == null,
                         )
                     }
                 }
@@ -198,6 +212,9 @@ private fun HomeContentList(
                     product = product,
                     onClick = { onProductClick(product.slug) },
                     modifier = Modifier.fillMaxWidth(),
+                    onQuickCart = onQuickCart?.let { add -> { add(product) } },
+                    quickCartBusy = pendingCartProduct == product.id,
+                    quickCartEnabled = pendingCartProduct == null,
                 )
             }
         }

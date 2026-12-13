@@ -2,18 +2,23 @@ package ir.iraniyaragh.core.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,7 +44,14 @@ import ir.iraniyaragh.core.model.ProductSummary
 import ir.iraniyaragh.core.model.StockStatus
 
 @Composable
-fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ProductCard(
+    product: ProductSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onQuickCart: (() -> Unit)? = null,
+    quickCartBusy: Boolean = false,
+    quickCartEnabled: Boolean = true,
+) {
     val scale = designScale()
     val start = product.startingPrice?.amount
     val validPreviousPrice = product.previousPrice?.amount?.takeIf { start != null && it > start }
@@ -106,6 +119,25 @@ fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier
                     status = product.stockStatus,
                     modifier = Modifier.padding(top = scale.spaceXs),
                 )
+                if (onQuickCart != null) {
+                    val fontScale = LocalDensity.current.fontScale
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = scale.spaceXs)) {
+                        val canAdd = quickCartEnabled && product.stockStatus != StockStatus.OUT_OF_STOCK
+                        val addLabel = stringResource(if (quickCartBusy) R.string.product_card_adding else R.string.product_card_add)
+                        val viewLabel = stringResource(R.string.product_card_view)
+                        if (maxWidth >= 280.dp && fontScale <= 1.3f) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(scale.spaceXs)) {
+                                TextButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(viewLabel) }
+                                Button(onClick = onQuickCart, enabled = canAdd, modifier = Modifier.weight(1f)) { Text(addLabel) }
+                            }
+                        } else {
+                            Column {
+                                TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(viewLabel) }
+                                Button(onClick = onQuickCart, enabled = canAdd, modifier = Modifier.fillMaxWidth()) { Text(addLabel) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

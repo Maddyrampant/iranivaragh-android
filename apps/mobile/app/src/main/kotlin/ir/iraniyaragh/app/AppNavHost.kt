@@ -367,11 +367,29 @@ fun AppNavHost(
     val comparison: ComparisonViewModel = hiltViewModel()
     val comparisonState by comparison.state.collectAsStateWithLifecycle()
     val pendingComparisonProduct by comparison.pendingProduct.collectAsStateWithLifecycle()
+    val quickCartOptions by comparison.quickCartOptions.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val limitMessage = stringResource(R.string.compare_limit)
     val storageMessage = stringResource(R.string.compare_storage_error)
+    suspend fun showQuickCartResult(result: ComparisonCartResult) {
+        val messageId = when (result) {
+            ComparisonCartResult.Added -> R.string.compare_cart_added
+            ComparisonCartResult.AlreadyAdded -> R.string.compare_cart_exists
+            ComparisonCartResult.CartChanged -> R.string.compare_cart_changed
+            ComparisonCartResult.Unavailable -> R.string.compare_cart_unavailable
+            ComparisonCartResult.Busy -> null
+        }
+        messageId?.let { snackbar.showSnackbar(resources.getString(it)) }
+    }
+    quickCartOptions?.let { options ->
+        QuickCartVariantDialog(
+            options = options,
+            onChoose = { id -> scope.launch { showQuickCartResult(comparison.chooseQuickOption(id)) } },
+            onDismiss = comparison::dismissQuickOptions,
+        )
+    }
     val compareActions = CompareActions(comparisonState.slugs.toSet()) { product ->
         scope.launch {
             when (comparison.toggle(product.slug)) {
@@ -453,6 +471,8 @@ fun AppNavHost(
             entryProvider = entryProvider {
                 entry<AppRoute.Home> {
                     HomeRoute(
+                        pendingCartProduct = pendingComparisonProduct,
+                        onQuickCart = { product -> scope.launch { showQuickCartResult(comparison.addFromHome(product)) } },
                         onProductClick = { slug -> backStack.add(AppRoute.Product(slug)) },
                         onCategoryClick = { id -> backStack.add(AppRoute.Catalog(categoryId = id)) },
                         onBrandClick = { id -> backStack.add(AppRoute.Catalog(brandId = id)) },
@@ -576,18 +596,7 @@ fun AppNavHost(
                         onRemove = { slug -> scope.launch { if (!comparison.remove(slug)) snackbar.showSnackbar(storageMessage) } },
                         onRetry = comparison::reload,
                         pendingProduct = pendingComparisonProduct,
-                        onAddOne = { productId ->
-                            scope.launch {
-                                val messageId = when (comparison.addOne(productId)) {
-                                    ComparisonCartResult.Added -> R.string.compare_cart_added
-                                    ComparisonCartResult.AlreadyAdded -> R.string.compare_cart_exists
-                                    ComparisonCartResult.CartChanged -> R.string.compare_cart_changed
-                                    ComparisonCartResult.Unavailable -> R.string.compare_cart_unavailable
-                                    ComparisonCartResult.Busy -> null
-                                }
-                                messageId?.let { snackbar.showSnackbar(resources.getString(it)) }
-                            }
-                        },
+                        onAddOne = { productId -> scope.launch { showQuickCartResult(comparison.addOne(productId)) } },
                         modifier = Modifier.padding(padding),
                     )
                 }

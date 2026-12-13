@@ -13,12 +13,15 @@ enum class ComparisonCartResult { Added, AlreadyAdded, CartChanged, Unavailable,
 
 internal fun comparisonPurchaseChoice(variants: List<ProductVariant>): ComparisonPurchaseChoice {
     val active = variants.filter { it.isActive }
-    val purchasable = active.filter {
-        it.id.isNotBlank() && it.stockStatus in setOf(StockStatus.IN_STOCK, StockStatus.LOW_STOCK)
-    }
+    val purchasable = active.filter(::canQuickBuy)
     return when {
         purchasable.isEmpty() -> ComparisonPurchaseChoice.Unavailable
         active.size == 1 -> ComparisonPurchaseChoice.Direct(purchasable.single().id)
         else -> ComparisonPurchaseChoice.Choose
     }
 }
+
+
+internal fun canQuickBuy(variant: ProductVariant): Boolean =
+    variant.isActive && variant.id.isNotBlank() &&
+        (variant.stockStatus == StockStatus.IN_STOCK || variant.stockStatus == StockStatus.LOW_STOCK)

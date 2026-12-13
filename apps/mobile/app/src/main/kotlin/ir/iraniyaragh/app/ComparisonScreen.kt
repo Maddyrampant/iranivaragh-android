@@ -41,6 +41,8 @@ import ir.iraniyaragh.core.model.CartOutcome
 import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CatalogRepository
 import ir.iraniyaragh.core.model.ProductDetail
+import ir.iraniyaragh.core.model.ProductSummary
+import ir.iraniyaragh.core.model.ProductVariant
 import ir.iraniyaragh.core.model.TechnicalComparisonCell
 import ir.iraniyaragh.core.model.technicalComparisonRows
 import ir.iraniyaragh.core.ui.ImageUrls
@@ -66,6 +68,8 @@ data class ComparisonState(
 )
 enum class CompareChange { APPLIED, LIMIT, ERROR }
 
+data class QuickCartOptions(val product: ProductSummary, val variants: List<ProductVariant>)
+
 @HiltViewModel
 class ComparisonViewModel @Inject constructor(
     private val settings: SettingsDataStore,
@@ -77,6 +81,9 @@ class ComparisonViewModel @Inject constructor(
     private val attempts = MutableStateFlow(0)
     private val pendingPurchase = MutableStateFlow<String?>(null)
     val pendingProduct = pendingPurchase.asStateFlow()
+    private val pendingOptions = MutableStateFlow<QuickCartOptions?>(null)
+    val quickCartOptions = pendingOptions.asStateFlow()
+
 
     init {
         viewModelScope.launch {
@@ -107,25 +114,61 @@ class ComparisonViewModel @Inject constructor(
         val choice = comparisonPurchaseChoice(detail.variants) as? ComparisonPurchaseChoice.Direct
             ?: return ComparisonCartResult.Unavailable
         if (!pendingPurchase.compareAndSet(null, productId)) return ComparisonCartResult.Busy
+        return try { addVariant(choice.variantId) } finally { pendingPurchase.value = null }
+    }
+
+    suspend fun addFromHome(product: ProductSummary): ComparisonCartResult {
+        if (pendingOptions.value != null || !pendingPurchase.compareAndSet(null, product.id)) {
+            return ComparisonCartResult.Busy
+        }
         return try {
-            if (cart.cart.value?.lines?.any { it.variantId == choice.variantId } == true) {
-                ComparisonCartResult.AlreadyAdded
-            } else {
-                when (val result = cart.add(choice.variantId, 1)) {
-                    is AppResult.Failure -> ComparisonCartResult.Unavailable
-                    is AppResult.Success -> when (val outcome = result.data) {
-                        is CartOutcome.Updated -> when {
-                            outcome.cart.lines.none { it.variantId == choice.variantId } -> ComparisonCartResult.Unavailable
-                            outcome.warnings.isNotEmpty() -> ComparisonCartResult.CartChanged
-                            else -> ComparisonCartResult.Added
-                        }
-                        is CartOutcome.QuoteChanged -> ComparisonCartResult.CartChanged
-                        is CartOutcome.StockConflict -> ComparisonCartResult.Unavailable
-                    }
+            val result = catalog.product(product.slug)
+            val detail = (result as? AppResult.Success)?.data
+                ?.takeIf { it.product.id == product.id } ?: return ComparisonCartResult.Unavailable
+            when (val choice = comparisonPurchaseChoice(detail.variants)) {
+                is ComparisonPurchaseChoice.Direct -> addVariant(choice.variantId)
+                ComparisonPurchaseChoice.Choose -> {
+                    pendingOptions.value = QuickCartOptions(detail.product, detail.variants.filter(::canQuickBuy))
+                    ComparisonCartResult.Busy
                 }
+                ComparisonPurchaseChoice.Unavailable -> ComparisonCartResult.Unavailable
             }
         } finally {
             pendingPurchase.value = null
+        }
+    }
+
+    fun dismissQuickOptions() {
+        if (pendingPurchase.value == null) pendingOptions.value = null
+    }
+
+    suspend fun chooseQuickOption(variantId: String): ComparisonCartResult {
+        val options = pendingOptions.value ?: return ComparisonCartResult.Unavailable
+        if (options.variants.none { it.id == variantId }) return ComparisonCartResult.Unavailable
+        if (!pendingPurchase.compareAndSet(null, options.product.id)) return ComparisonCartResult.Busy
+        return try {
+            pendingOptions.value = null
+            addVariant(variantId)
+        } finally {
+            pendingPurchase.value = null
+        }
+    }
+
+    private suspend fun addVariant(variantId: String): ComparisonCartResult {
+        if (cart.cart.value?.lines?.any { it.variantId == variantId } == true) {
+            return ComparisonCartResult.AlreadyAdded
+        }
+        return when (val result = cart.add(variantId, 1)) {
+            is AppResult.Failure -> ComparisonCartResult.Unavailable
+            is AppResult.Success -> when (val outcome = result.data) {
+                is CartOutcome.Updated -> when {
+                    outcome.cart.lines.none { it.variantId == variantId } -> ComparisonCartResult.Unavailable
+                    outcome.warnings.isNotEmpty() -> ComparisonCartResult.CartChanged
+                    else -> ComparisonCartResult.Added
+                }
+                is CartOutcome.QuoteChanged -> ComparisonCartResult.CartChanged
+                is CartOutcome.StockConflict -> ComparisonCartResult.Unavailable
+            }
         }
     }
 

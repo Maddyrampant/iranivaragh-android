@@ -45,6 +45,7 @@
     <string name="compare_add">افزودن به سبد</string>
     <string name="compare_adding">در حال افزودن…</string>
     <string name="compare_choose_variant">انتخاب مدل</string>
+    <string name="quick_cart_cancel">انصراف</string>
     <string name="compare_cart_added">به سبد اضافه شد. تعداد را می\u200cتوانی در سبد خرید تغییر بدهی.</string>
     <string name="compare_cart_exists">این مدل در سبد هست. تعداد را در سبد خرید تغییر بده.</string>
     <string name="compare_cart_changed">قیمت یا تعداد سبد تغییر کرد؛ سبد خرید را بررسی کن.</string>

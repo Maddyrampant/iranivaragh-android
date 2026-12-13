@@ -8,4 +8,7 @@
     <string name="compare_add_description">افزودن %1$s به مقایسه</string>
     <string name="compare_remove_description">حذف %1$s از مقایسه</string>
     <string name="product_card_starting_price">قیمت از</string>
+    <string name="product_card_view">دیدن محصول</string>
+    <string name="product_card_add">افزودن به سبد</string>
+    <string name="product_card_adding">در حال افزودن…</string>
 </resources>
