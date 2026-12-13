@@ -29,4 +29,9 @@
     <string name="cart_shipping_progress_method">تا ارسال رایگان با «%1$s»</string>
     <string name="cart_shipping_remaining_amount">مبلغ باقی‌مانده: %1$s</string>
     <string name="cart_shipping_remaining_quantity">تعداد باقی‌مانده: %1$d عدد</string>
+    <string name="cart_coupon_requires_sign_in">برای بررسی و اعمال کد تخفیف، وارد حساب مشتری شوید.</string>
+    <string name="cart_coupon_sign_in">ورود برای کد تخفیف</string>
+    <string name="cart_coupon_confirmed">کد اعمال‌شده: %1$s</string>
+    <string name="cart_coupon_format">کد معتبر از حروف، اعداد، فاصله، خط تیره یا زیرخط تشکیل می‌شود.</string>
+    <string name="cart_coupon_unavailable">در حال حاضر امکان بررسی کد نیست. دوباره تلاش کنید.</string>
 </resources>

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.iraniyaragh.core.common.AppError
+import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.AppResult
 import ir.iraniyaragh.core.model.CartMergeWarning
 import ir.iraniyaragh.core.model.CartOutcome
@@ -36,7 +37,15 @@ data class CartUiState(
     val error: AppError? = null,
     val notice: CartNotice? = null,
     val couponCode: String = "",
+    val couponInputError: CouponInputError? = null,
 )
+
+enum class CouponInputError { SIGN_IN, FORMAT, REJECTED, UNAVAILABLE }
+
+private val couponCodePattern = Regex("[\\p{L}\\p{N}\\p{Cf} _-]{1,64}")
+
+internal fun formatCouponCode(input: String): String? =
+    input.trim().takeIf { it.isNotBlank() && couponCodePattern.matches(it) && it.any(Char::isLetterOrDigit) }
 
 @HiltViewModel
 class CartViewModel @Inject constructor(
@@ -59,7 +68,7 @@ class CartViewModel @Inject constructor(
             current.cart?.promotion?.couponCode != null || current.cart?.lines?.map {
                 PublicEstimateRequest(it.variantId, it.quantity)
             } != lines
-        ) return AppResult.Failure(AppError(ir.iraniyaragh.core.common.AppErrorKind.VALIDATION))
+        ) return AppResult.Failure(AppError(AppErrorKind.VALIDATION))
         return publicEstimates.estimateShipping(lines, destination)
     }
 
@@ -94,14 +103,55 @@ class CartViewModel @Inject constructor(
     fun remove(variantId: String) = mutate { repository.remove(variantId) }
 
     fun applyCoupon() {
-        val code = _state.value.couponCode
-        mutate { repository.applyCoupon(code) }
+        val code = formatCouponCode(_state.value.couponCode)
+        when {
+            customerSession.value == null -> setCouponError(CouponInputError.SIGN_IN)
+            code == null -> setCouponError(CouponInputError.FORMAT)
+            else -> mutateCoupon { repository.applyCoupon(code) }
+        }
     }
 
-    fun removeCoupon() = mutate { repository.removeCoupon() }
+    fun removeCoupon() {
+        if (customerSession.value == null) {
+            setCouponError(CouponInputError.SIGN_IN)
+            return
+        }
+        mutateCoupon { repository.removeCoupon() }
+    }
 
     fun onCouponChange(value: String) {
-        _state.update { it.copy(couponCode = value) }
+        if (customerSession.value != null && value.length <= 64) {
+            _state.update { it.copy(couponCode = value, couponInputError = null) }
+        }
+    }
+
+    private fun setCouponError(error: CouponInputError) {
+        _state.update { it.copy(couponInputError = error) }
+    }
+
+    private fun mutateCoupon(call: suspend () -> AppResult<CartOutcome>) {
+        val generation = customerSession.value?.generation ?: return
+        if (_state.value.isLoading || _state.value.isMutating) return
+        _state.update { it.copy(isMutating = true, couponInputError = null, error = null, notice = null) }
+        viewModelScope.launch {
+            try {
+                if (customerSession.value?.generation != generation) return@launch
+                val result = call()
+                if (customerSession.value?.generation != generation) return@launch
+                when (result) {
+                    is AppResult.Success -> applyOutcome(result.data)
+                    is AppResult.Failure -> setCouponError(
+                        when {
+                            result.error.kind == AppErrorKind.UNAUTHORIZED -> CouponInputError.SIGN_IN
+                            result.error.code?.startsWith("COUPON_") == true -> CouponInputError.REJECTED
+                            else -> CouponInputError.UNAVAILABLE
+                        },
+                    )
+                }
+            } finally {
+                _state.update { it.copy(isMutating = false) }
+            }
+        }
     }
 
     fun dismissError() {
@@ -137,7 +187,7 @@ class CartViewModel @Inject constructor(
             when (outcome) {
                 is CartOutcome.Updated -> state.copy(
                     cart = outcome.cart,
-                    couponCode = outcome.cart.promotion?.couponCode.orEmpty(),
+                    couponCode = if (outcome.cart.promotion?.couponError != null) state.couponCode else outcome.cart.promotion?.couponCode.orEmpty(),
                     notice = when {
                         outcome.cart.promotion?.couponError != null -> CartNotice.CouponRejected
                         outcome.warnings.isNotEmpty() -> CartNotice.MergeWarnings(outcome.warnings)

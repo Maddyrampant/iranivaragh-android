@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.iraniyaragh.core.common.MoneyFormatter
@@ -66,6 +68,8 @@ fun CartRoute(
         onCheckoutClick = onCheckoutClick,
         modifier = modifier,
         onEstimateShipping = if (canEstimate) ({ estimateOpen = true }) else null,
+        customerCanApplyCoupon = customer != null,
+        onCouponSignIn = onCheckoutClick,
     )
 }
 
@@ -83,6 +87,8 @@ fun CartScreen(
     onCheckoutClick: () -> Unit,
     modifier: Modifier = Modifier,
     onEstimateShipping: (() -> Unit)? = null,
+    customerCanApplyCoupon: Boolean = false,
+    onCouponSignIn: () -> Unit = onCheckoutClick,
 ) {
     Column(
         modifier = modifier
@@ -141,28 +147,18 @@ fun CartScreen(
                     }
                 }
             }
-            item {
-                OutlinedTextField(
-                    value = state.couponCode,
-                    onValueChange = onCouponChange,
-                    label = { Text(stringResource(R.string.cart_coupon_hint)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.isMutating,
+            if (cart.lines.isNotEmpty()) item {
+                CartCouponSection(
+                    signedIn = customerCanApplyCoupon,
+                    busy = state.isLoading || state.isMutating,
+                    input = state.couponCode,
+                    activeCode = cart.promotion?.takeIf { it.couponError == null }?.couponCode,
+                    inputError = state.couponInputError,
+                    onInput = onCouponChange,
+                    onApply = onApplyCoupon,
+                    onRemove = onRemoveCoupon,
+                    onSignIn = onCouponSignIn,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm)) {
-                    Button(onClick = onApplyCoupon, enabled = !state.isMutating && state.couponCode.isNotBlank()) {
-                        Text(stringResource(R.string.cart_coupon_apply))
-                    }
-                    if (cart.promotion?.couponCode != null) {
-                        OutlinedButton(onClick = onRemoveCoupon, enabled = !state.isMutating) {
-                            Text(stringResource(R.string.cart_coupon_remove))
-                        }
-                    }
-                }
-                cart.promotion?.couponError?.message?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
             }
         }
 
@@ -182,6 +178,55 @@ fun CartScreen(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.cart_checkout))
+        }
+    }
+}
+
+@Composable
+fun CartCouponSection(
+    signedIn: Boolean,
+    busy: Boolean,
+    input: String,
+    activeCode: String?,
+    inputError: CouponInputError?,
+    onInput: (String) -> Unit,
+    onApply: () -> Unit,
+    onRemove: () -> Unit,
+    onSignIn: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingXs)) {
+        if (!signedIn) {
+            Text(stringResource(R.string.cart_coupon_requires_sign_in))
+            OutlinedButton(onClick = onSignIn, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cart_coupon_sign_in))
+            }
+        } else if (activeCode != null) {
+            Text(stringResource(R.string.cart_coupon_confirmed, activeCode))
+            OutlinedButton(onClick = onRemove, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cart_coupon_remove))
+            }
+        } else {
+            OutlinedTextField(
+                value = input,
+                onValueChange = onInput,
+                label = { Text(stringResource(R.string.cart_coupon_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                isError = inputError != null,
+                enabled = !busy,
+            )
+            Button(onClick = onApply, enabled = !busy && input.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.cart_coupon_apply))
+            }
+        }
+        if (signedIn && inputError != null) {
+            val label = when (inputError) {
+                CouponInputError.SIGN_IN -> R.string.cart_coupon_requires_sign_in
+                CouponInputError.FORMAT -> R.string.cart_coupon_format
+                CouponInputError.REJECTED -> R.string.cart_coupon_error
+                CouponInputError.UNAVAILABLE -> R.string.cart_coupon_unavailable
+            }
+            Text(stringResource(label), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
