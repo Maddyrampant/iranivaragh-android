@@ -33,6 +33,7 @@ import ir.iraniyaragh.core.model.ReviewRepository
 import ir.iraniyaragh.core.model.SessionEventBus
 import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.model.SupportRepository
+import ir.iraniyaragh.core.model.TradeQuickOrderRepository
 import ir.iraniyaragh.core.model.WishlistRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
@@ -274,6 +275,15 @@ object NetworkModule {
     @Provides
     @Singleton
     fun paymentHandoffLauncher(impl: PaymentHandoffLauncherImpl): PaymentHandoffLauncher = impl
+
+    @Provides
+    @Singleton
+    fun tradeQuickOrderApi(retrofit: Retrofit): TradeQuickOrderApi =
+        retrofit.create(TradeQuickOrderApi::class.java)
+
+    @Provides
+    @Singleton
+    fun tradeQuickOrderRepository(impl: TradeQuickOrderRepositoryImpl): TradeQuickOrderRepository = impl
 
     @Provides
     @Singleton

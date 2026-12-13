@@ -105,4 +105,25 @@
     <string name="trade_revoked">حساب همکاری غیرفعال شده است.</string>
     <string name="trade_reload">به‌روزرسانی وضعیت</string>
     <string name="trade_error">دریافت یا ثبت درخواست همکاری تأیید نشد.</string>
+    <string name="trade_quick_title">سفارش سریع همکار</string>
+    <string name="trade_quick_requires_approved">سفارش سریع برای حساب‌های همکاری تأییدشده در دسترس است.</string>
+    <string name="trade_quick_note">شناسهٔ کالا و تعداد را وارد کنید. ابتدا قیمت و موجودی بررسی می‌شود؛ سپس می‌توانید اقلام را به سبد اضافه کنید.</string>
+    <string name="trade_quick_sku">شناسهٔ کالا (SKU)</string>
+    <string name="trade_quick_quantity">تعداد</string>
+    <string name="trade_quick_remove_line">حذف ردیف</string>
+    <string name="trade_quick_more">افزودن ردیف</string>
+    <string name="trade_quick_preview">بررسی قیمت و موجودی</string>
+    <string name="trade_quick_added">اقلام به سبد اضافه شدند. هنوز سفارشی ثبت نشده است.</string>
+    <string name="trade_quick_stale">قیمت یا موجودی تغییر کرده است. پیش‌نمایش تازه بگیرید.</string>
+    <string name="trade_quick_pending">نتیجهٔ درخواست قبلی نامشخص است. قبل از شروع درخواست جدید، سبد را بررسی کنید.</string>
+    <string name="trade_quick_invalid">هر ردیف باید شناسهٔ یکتا و تعداد معتبر داشته باشد.</string>
+    <string name="trade_quick_ready">قابل افزودن</string>
+    <string name="trade_quick_unavailable">شناسه یافت نشد یا قابل فروش نیست.</string>
+    <string name="trade_quick_low_stock">موجودی برای این تعداد کافی نیست.</string>
+    <string name="trade_quick_cart_limit">تعداد یا تعداد ردیف‌ها از حد سبد بیشتر است.</string>
+    <string name="trade_quick_available">تعداد قابل افزودن: %1$s</string>
+    <string name="trade_quick_line_total">مبلغ این ردیف در سبدِ بعد از افزودن: %1$s</string>
+    <string name="trade_quick_payable">مبلغ سبد بعد از افزودن، بدون ارسال: %1$s</string>
+    <string name="trade_quick_commit">افزودن پیش‌نمایش به سبد</string>
+    <string name="trade_quick_retry">تلاش دوباره با همان درخواست</string>
 </resources>

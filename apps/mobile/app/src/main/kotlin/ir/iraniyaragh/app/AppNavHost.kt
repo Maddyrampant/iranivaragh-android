@@ -75,6 +75,7 @@ import ir.iraniyaragh.feature.account.AccountServicesRoute
 import ir.iraniyaragh.feature.account.CreditRoute
 import ir.iraniyaragh.feature.account.CustomerProjectsRoute
 import ir.iraniyaragh.feature.account.CustomerTradeRoute
+import ir.iraniyaragh.feature.account.TradeQuickOrderRoute
 import ir.iraniyaragh.feature.account.InvoiceDetailRoute
 import ir.iraniyaragh.feature.account.InvoicesRoute
 import ir.iraniyaragh.feature.account.LoyaltyRoute
@@ -173,6 +174,9 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object CustomerTrade : AppRoute
+
+    @Serializable
+    data object TradeQuickOrder : AppRoute
 
     @Serializable
     data object Invoices : AppRoute
@@ -711,6 +715,18 @@ fun AppNavHost(
                 entry<AppRoute.CustomerTrade> {
                     CustomerTradeRoute(
                         onSignIn = { backStack.add(AppRoute.Account) },
+                        onQuickOrder = { backStack.add(AppRoute.TradeQuickOrder) },
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                entry<AppRoute.TradeQuickOrder> {
+                    TradeQuickOrderRoute(
+                        onTradeAccount = {
+                            if (backStack.size > 1 && backStack[backStack.lastIndex - 1] == AppRoute.CustomerTrade) {
+                                backStack.removeLastOrNull()
+                            } else backStack.add(AppRoute.CustomerTrade)
+                        },
+                        onOpenCart = { backStack.add(AppRoute.Cart) },
                         modifier = Modifier.padding(padding),
                     )
                 }

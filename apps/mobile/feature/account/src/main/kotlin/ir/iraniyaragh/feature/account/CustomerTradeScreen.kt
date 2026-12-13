@@ -113,7 +113,7 @@ class CustomerTradeViewModel @Inject constructor(
 }
 
 @Composable
-fun CustomerTradeRoute(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
+fun CustomerTradeRoute(onSignIn: () -> Unit, onQuickOrder: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: CustomerTradeViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val identity by viewModel.identity.collectAsStateWithLifecycle()
@@ -145,6 +145,11 @@ fun CustomerTradeRoute(onSignIn: () -> Unit, modifier: Modifier = Modifier) {
                     }
                     Text(account.businessName, style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(status))
+                    if (account.status == CustomerTradeStatus.APPROVED) {
+                        Button(onClick = onQuickOrder, enabled = !visible.loading && !visible.applying) {
+                            Text(stringResource(R.string.trade_quick_title))
+                        }
+                    }
                 }
                 if (visible.canApply) {
                     OutlinedTextField(
