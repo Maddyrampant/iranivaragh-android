@@ -42,4 +42,27 @@
     <string name="support_returns_active">سیاست برگشت اعلام شده است</string>
     <string name="support_returns_inactive">سیاست برگشتی منتشر نشده است</string>
     <string name="support_empty">راه ارتباطی منتشر نشده است</string>
+    <string name="loyalty_title">باشگاه مشتریان و دعوت دوستان</string>
+    <string name="loyalty_sign_in_hint">برای دیدن امتیازها و کد دعوت وارد حساب مشتری شوید.</string>
+    <string name="loyalty_sign_in">ورود به حساب مشتری</string>
+    <string name="loyalty_balance">موجودی: %1$s امتیاز</string>
+    <string name="loyalty_purchase_rule">به‌ازای هر %1$s خرید واجد شرایط، یک امتیاز</string>
+    <string name="loyalty_purchase_inactive">کسب امتیاز از خرید اکنون فعال نیست.</string>
+    <string name="loyalty_referral_rule">پاداش دعوت‌کننده: %1$s امتیاز پس از خرید واجد شرایطِ دوست به مبلغ حداقل %2$s</string>
+    <string name="loyalty_referral_inactive">پاداش دعوت اکنون فعال نیست.</string>
+    <string name="loyalty_invite_section">دعوت دوستان</string>
+    <string name="loyalty_create_invite">دریافت کد دعوت خودم</string>
+    <string name="loyalty_referral_field">کد دعوت دوست</string>
+    <string name="loyalty_referral_register">ثبت کد دعوت</string>
+    <string name="loyalty_referral_registered">کد دعوت برای حساب شما ثبت شده است.</string>
+    <string name="loyalty_referral_invalid">کد دعوت ۳۲ نویسه است؛ کد را کامل وارد کنید.</string>
+    <string name="loyalty_load_error">اطلاعات باشگاه دریافت نشد.</string>
+    <string name="loyalty_action_error">درخواست تأیید نشد.</string>
+    <string name="loyalty_history">آخرین رویدادهای امتیاز</string>
+    <string name="loyalty_empty_history">رویدادی برای نمایش نیست.</string>
+    <string name="loyalty_history_purchase">امتیاز خرید</string>
+    <string name="loyalty_history_purchase_reversal">برگشت امتیاز خرید</string>
+    <string name="loyalty_history_referral">امتیاز دعوت</string>
+    <string name="loyalty_history_referral_reversal">برگشت امتیاز دعوت</string>
+    <string name="loyalty_history_detail">%1$s امتیاز، %2$s</string>
 </resources>

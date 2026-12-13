@@ -17,6 +17,7 @@ import ir.iraniyaragh.core.model.CustomerProfileRepository
 import ir.iraniyaragh.core.model.DoorRepository
 import ir.iraniyaragh.core.model.IdempotencyStore
 import ir.iraniyaragh.core.model.InvoiceRepository
+import ir.iraniyaragh.core.model.LoyaltyRepository
 import ir.iraniyaragh.core.model.NotificationRepository
 import ir.iraniyaragh.core.model.OrderRepository
 import ir.iraniyaragh.core.model.PaymentHandoffLauncher
@@ -271,6 +272,14 @@ object NetworkModule {
     @Provides
     @Singleton
     fun paymentHandoffLauncher(impl: PaymentHandoffLauncherImpl): PaymentHandoffLauncher = impl
+
+    @Provides
+    @Singleton
+    fun loyaltyApi(retrofit: Retrofit): LoyaltyApi = retrofit.create(LoyaltyApi::class.java)
+
+    @Provides
+    @Singleton
+    fun loyaltyRepository(impl: LoyaltyRepositoryImpl): LoyaltyRepository = impl
 
     @Provides
     @Singleton

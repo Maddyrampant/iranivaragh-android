@@ -75,6 +75,7 @@ import ir.iraniyaragh.feature.account.AccountServicesRoute
 import ir.iraniyaragh.feature.account.CreditRoute
 import ir.iraniyaragh.feature.account.InvoiceDetailRoute
 import ir.iraniyaragh.feature.account.InvoicesRoute
+import ir.iraniyaragh.feature.account.LoyaltyRoute
 import ir.iraniyaragh.feature.account.NotificationsRoute
 import ir.iraniyaragh.feature.auth.AuthRoute
 import ir.iraniyaragh.feature.auth.SessionStatusViewModel
@@ -161,6 +162,9 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object Credit : AppRoute
+
+    @Serializable
+    data object Loyalty : AppRoute
 
     @Serializable
     data object Invoices : AppRoute
@@ -667,6 +671,7 @@ fun AppNavHost(
                     AccountServicesRoute(
                         onNotificationsClick = { backStack.add(AppRoute.Notifications) },
                         onCreditClick = { backStack.add(AppRoute.Credit) },
+                        onLoyaltyClick = { backStack.add(AppRoute.Loyalty) },
                         onInvoicesClick = { backStack.add(AppRoute.Invoices) },
                         onDoorsClick = { backStack.add(AppRoute.DoorDesigner) },
                         onBlogClick = { backStack.add(AppRoute.BlogList) },
@@ -678,6 +683,12 @@ fun AppNavHost(
                 }
                 entry<AppRoute.Credit> {
                     CreditRoute(modifier = Modifier.padding(padding))
+                }
+                entry<AppRoute.Loyalty> {
+                    LoyaltyRoute(
+                        onSignIn = { backStack.add(AppRoute.Account) },
+                        modifier = Modifier.padding(padding),
+                    )
                 }
                 entry<AppRoute.Invoices> {
                     InvoicesRoute(

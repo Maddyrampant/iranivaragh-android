@@ -36,6 +36,7 @@ import java.math.BigInteger
 fun AccountServicesRoute(
     onNotificationsClick: () -> Unit,
     onCreditClick: () -> Unit,
+    onLoyaltyClick: () -> Unit,
     onInvoicesClick: () -> Unit,
     onDoorsClick: () -> Unit,
     onBlogClick: () -> Unit,
@@ -48,6 +49,7 @@ fun AccountServicesRoute(
         onReload = viewModel::load,
         onNotificationsClick = onNotificationsClick,
         onCreditClick = onCreditClick,
+        onLoyaltyClick = onLoyaltyClick,
         onInvoicesClick = onInvoicesClick,
         onDoorsClick = onDoorsClick,
         onBlogClick = onBlogClick,
@@ -144,6 +146,7 @@ fun AccountServicesScreen(
     onReload: () -> Unit,
     onNotificationsClick: () -> Unit,
     onCreditClick: () -> Unit,
+    onLoyaltyClick: () -> Unit,
     onInvoicesClick: () -> Unit,
     onDoorsClick: () -> Unit,
     onBlogClick: () -> Unit,
@@ -195,6 +198,9 @@ fun AccountServicesScreen(
         }
         OutlinedButton(onClick = onCreditClick, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.account_credit))
+        }
+        OutlinedButton(onClick = onLoyaltyClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.loyalty_title))
         }
         OutlinedButton(onClick = onInvoicesClick, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.account_invoices))
