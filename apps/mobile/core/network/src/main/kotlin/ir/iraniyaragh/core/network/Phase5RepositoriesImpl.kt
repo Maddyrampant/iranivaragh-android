@@ -7,6 +7,7 @@ import ir.iraniyaragh.core.common.getOrNull
 import ir.iraniyaragh.core.model.BlogRepository
 import ir.iraniyaragh.core.model.CreditRepository
 import ir.iraniyaragh.core.model.DoorItem
+import ir.iraniyaragh.core.model.DoorAttachmentPolicy
 import ir.iraniyaragh.core.model.DoorRepository
 import ir.iraniyaragh.core.model.InvoiceRepository
 import ir.iraniyaragh.core.model.NotificationRepository
@@ -399,18 +400,24 @@ class DoorRepositoryImpl(
         mime: String,
         bytes: ByteArray,
     ): AppResult<ir.iraniyaragh.core.model.DoorAttachment> {
-        if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) {
-            return invalid("VALIDATION_ERROR", "Attachment must be 1 byte to 8 MB")
+        if (!DoorAttachmentPolicy.isValidId(id) || bytes.size !in 1..DoorAttachmentPolicy.maxBytes) {
+            return invalid("VALIDATION_ERROR", "Attachment or order identifier is invalid")
         }
         val safeName = sanitizeFileName(fileName)
         if (safeName.isBlank()) return invalid("VALIDATION_ERROR", "File name is required")
-        val safeMime = mime.ifBlank { "application/octet-stream" }
+        val safeMime = DoorAttachmentPolicy.mimeType(mime)
+            ?: return invalid("DOOR_ATTACHMENT_TYPE", "Unsupported attachment type")
         val body = bytes.toRequestBody(safeMime.toMediaTypeOrNull())
         val part = MultipartBody.Part.createFormData("file", safeName, body)
         return executeEnvelope(
             json = json,
             call = { api.uploadFile(id, part) },
-            transform = { it.attachment.toView() },
+            transform = { response ->
+                response.attachment.toView().takeIf { file ->
+                    DoorAttachmentPolicy.isValidId(file.id) && file.filename.isNotBlank() &&
+                        DoorAttachmentPolicy.mimeType(file.mime) != null && file.bytes == bytes.size
+                }
+            },
         )
     }
 
@@ -418,42 +425,41 @@ class DoorRepositoryImpl(
         id: String,
         fileId: String,
         fallbackName: String,
-    ): AppResult<ir.iraniyaragh.core.model.DoorAttachmentDownload> = try {
-        val response = api.downloadFile(id, fileId)
-        if (!response.isSuccessful) {
-            AppResult.Failure(ApiErrors.from(response, json))
-        } else {
-            val body = response.body()
-            if (body == null) {
-                AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "CONTRACT_VIOLATION", message = "Unexpected response contract"))
-            } else {
-                val bytes = body.use { it.bytes() }
-                if (bytes.isEmpty()) {
-                    AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "DOOR_ATTACHMENT_EMPTY"))
-                } else {
-                    val disposition = response.headers()["Content-Disposition"].orEmpty()
-                    val utf8Name = UTF8_FILENAME.find(disposition)?.groupValues?.getOrNull(1)?.let(::decodeUtf8FileName)
-                    val plainName = CONTENT_DISPOSITION_FILENAME.find(disposition)?.groupValues?.getOrNull(1)
-                    val name = listOfNotNull(utf8Name, plainName, sanitizeFileName(fallbackName))
-                        .firstOrNull { it.isNotBlank() }
-                        ?: "door-attachment"
-                    AppResult.Success(
-                        ir.iraniyaragh.core.model.DoorAttachmentDownload(
-                            orderId = id,
-                            attachmentId = fileId,
-                            fileName = sanitizeFileName(name).ifBlank { "door-attachment" },
-                            mime = response.headers()["Content-Type"]?.substringBefore(';')?.trim().orEmpty(),
-                            bytes = bytes,
-                            byteCount = bytes.size,
-                        ),
-                    )
-                }
-            }
+    ): AppResult<ir.iraniyaragh.core.model.DoorAttachmentDownload> {
+        if (!DoorAttachmentPolicy.isValidId(id) || !DoorAttachmentPolicy.isValidId(fileId)) {
+            return invalid("VALIDATION_ERROR", "Attachment or order identifier is invalid")
         }
-    } catch (error: kotlinx.coroutines.CancellationException) {
-        throw error
-    } catch (error: Throwable) {
-        AppResult.Failure(ApiErrors.from(error))
+        return try {
+            val response = api.downloadFile(id, fileId)
+            if (!response.isSuccessful) return AppResult.Failure(ApiErrors.from(response, json))
+            val body = response.body() ?: return invalid("CONTRACT_VIOLATION", "Missing attachment body")
+            body.use { payload ->
+                val mime = DoorAttachmentPolicy.mimeType(payload.contentType()?.toString())
+                    ?: return invalid("DOOR_ATTACHMENT_TYPE", "Unsupported attachment type")
+                val declared = payload.contentLength()
+                if (declared == 0L || declared > DoorAttachmentPolicy.maxBytes) {
+                    return invalid("DOOR_ATTACHMENT_SIZE", "Attachment size is outside the allowed limit")
+                }
+                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    DoorAttachmentPolicy.readBytes(payload.byteStream())
+                } ?: return invalid("DOOR_ATTACHMENT_SIZE", "Attachment size is outside the allowed limit")
+                if (declared >= 0L && declared != bytes.size.toLong()) {
+                    return invalid("CONTRACT_VIOLATION", "Attachment length does not match the response")
+                }
+                val disposition = response.headers()["Content-Disposition"].orEmpty()
+                val utf8Name = UTF8_FILENAME.find(disposition)?.groupValues?.getOrNull(1)?.let(::decodeUtf8FileName)
+                val plainName = CONTENT_DISPOSITION_FILENAME.find(disposition)?.groupValues?.getOrNull(1)
+                val name = sequenceOf(utf8Name, plainName, fallbackName).filterNotNull()
+                    .map(::sanitizeFileName).firstOrNull { it.isNotBlank() } ?: "door-attachment"
+                AppResult.Success(
+                    ir.iraniyaragh.core.model.DoorAttachmentDownload(id, fileId, name, mime, bytes, bytes.size),
+                )
+            }
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            AppResult.Failure(ApiErrors.from(error))
+        }
     }
 
     override suspend fun initiatePayment(id: String): AppResult<PaymentInitiation> = executeEnvelope(

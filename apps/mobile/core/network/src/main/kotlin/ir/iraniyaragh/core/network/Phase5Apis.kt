@@ -249,15 +249,16 @@ interface DoorApi {
     @POST("custom-door-orders/{id}/files")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun uploadFile(
-        @Path("id", encoded = true) id: String,
+        @Path("id") id: String,
         @Part file: okhttp3.MultipartBody.Part,
     ): Response<ApiEnvelope<DoorAttachmentDataDto>>
 
+    @retrofit2.http.Streaming
     @GET("custom-door-orders/{id}/files/{fileId}")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun downloadFile(
-        @Path("id", encoded = true) id: String,
-        @Path("fileId", encoded = true) fileId: String,
+        @Path("id") id: String,
+        @Path("fileId") fileId: String,
     ): Response<okhttp3.ResponseBody>
 
     @POST("custom-door-orders/{id}/payment")

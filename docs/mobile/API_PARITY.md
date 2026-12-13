@@ -18,6 +18,7 @@ Website reference: deployed website commit `309ac8a`; Android test branch `ci/cu
 | Project lists | Android reads the customer's saved projects, saves the current server cart version and adds exact saved project versions into the validated account cart. Local HTTP fixture covers versioned payloads. | Rename, quantity changes, duplicate and explicit delete now use the same project version; tested on a local HTTP fixture. Hosted and authenticated acceptance is still required. |
 | Trade program and quick order | Android reads status and applies through the versioned customer endpoint; it never grants approval. Approved customers can request an exact SKU preview, see real pricing and availability, then explicitly add the matching preview to their cart. Stale or ambiguous results do not appear as additions. Local mock HTTP and validation tests pass. | Hosted and authorized authenticated acceptance; no real checkout or payment was used for verification. |
 | In-app alerts and campaigns | Android supports exact-variant stock/price watches, cart reminder, account-isolated paged inbox, and explicit optional campaign consent. Server responses alone confirm settings. Links route only to validated screens in the app. | Hosted and authorized real account checks remain distinct; no system push/device-token contract is available. |
+| Custom-door attachments | The website customer API accepts one scanned JPEG, PNG, WebP or PDF up to 8 MiB. Android uses the authenticated upload/download endpoints, validates receipt/type/size, bounds local/streamed reads, and opens downloads through a scoped FileProvider. | Requires test-account acceptance against the deployed customer backend and Android document picker. |
 | Payments and installation | Unsigned package/security checks are not signatures or live payment tests. The www payment association redirected to a 404 for the apex `assetlinks.json`; association for the actual signing certificate is not established. | Correct associations on required hosts, signed APK, physical-device callback and reconciliation acceptance, and separate publishing approval. No test order or payment was made. |
 
 ## Historical implementation baseline (69dab62)
@@ -58,7 +59,7 @@ Source of truth: committed `apps/api/openapi.json`, `apps/api/src/**`, `packages
 1. Deploy/verify the native customer auth extension (realm/client type, rotating refresh transport, app-instance binding, revocation surface) in `apps/api`; the Android client is implemented against the authoritative contract but cannot be accepted end-to-end until the backend is deployed with tests.
 2. Device-token registration/rotation and provider fallback for notifications.
 3. Customer return request/status endpoints (currently staff-only/flag-off).
-4. Custom-door attachment upload/read and invoice PDF artifact byte download are not implemented in the Android client.
+4. Verify custom-door attachment and invoice PDF open/share on a device with an authorized test account. The historical table above described an earlier baseline.
 5. Tax calculation/disclosure is not implemented; hard gate before first real sale (`docs/COMMERCE_AND_INVENTORY.md:147-150`).
 
 No endpoint, field, product ID or successful response may be invented. Check this matrix and regenerate/verify `apps/api/openapi.json` before each integration commit.

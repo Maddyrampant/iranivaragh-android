@@ -51,6 +51,7 @@
     <string name="doors_attachment_uploading">در حال بارگذاری پیوست…</string>
     <string name="doors_attachment_uploaded">پیوست بارگذاری شد.</string>
     <string name="doors_attachment_open">دانلود/نمایش</string>
+    <string name="doors_attachment_invalid">یک فایل PDF یا تصویر JPEG، PNG یا WebP قابل‌خواندن تا ۸ مگابایت انتخاب کنید.</string>
     <string name="doors_attachment_open_failed">فایل پیوست قابل باز کردن نیست.</string>
     <string name="doors_attachment_empty">پیوستی ثبت نشده است.</string>
     <string name="doors_attachment_meta">%1$s • %2$s بایت</string>

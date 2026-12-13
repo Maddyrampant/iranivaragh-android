@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,6 +39,7 @@ import ir.iraniyaragh.core.designsystem.SectionHeader
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.core.designsystem.errorLabel
 import ir.iraniyaragh.core.model.DoorAttachmentDownload
+import ir.iraniyaragh.core.model.DoorAttachmentPolicy
 import ir.iraniyaragh.core.model.DoorOrderDetail
 import android.content.Context
 import android.content.Intent
@@ -47,6 +49,10 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.File
 import java.math.BigInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun DoorDesignerRoute(
@@ -106,14 +112,32 @@ fun DoorOrderDetailRoute(
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(orderId) { viewModel.loadDetail(orderId) }
     val cancelReasonDefault = stringResource(R.string.doors_cancel_reason_default)
+    val attachmentScope = rememberCoroutineScope()
+    val attachmentInvalid = stringResource(R.string.doors_attachment_invalid)
     val pickAttachment = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@rememberLauncherForActivityResult
-        val mime = context.contentResolver.getType(uri).orEmpty().ifBlank { "application/octet-stream" }
-        val name = queryDisplayName(context, uri) ?: "attachment"
-        viewModel.uploadAttachment(orderId, name, mime, bytes)
+        attachmentScope.launch {
+            val picked = try {
+                withContext(Dispatchers.IO) {
+                    val mime = DoorAttachmentPolicy.mimeType(context.contentResolver.getType(uri)) ?: return@withContext null
+                    val name = queryDisplayName(context, uri) ?: "attachment"
+                    val bytes = context.contentResolver.openInputStream(uri)
+                        ?.use(DoorAttachmentPolicy::readBytes) ?: return@withContext null
+                    PickedDoorAttachment(name, mime, bytes)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (picked == null) {
+                Toast.makeText(context, attachmentInvalid, Toast.LENGTH_LONG).show()
+            } else if (viewModel.state.value.detail?.id == orderId) {
+                viewModel.uploadAttachment(orderId, picked.name, picked.mime, picked.bytes)
+            }
+        }
     }
     LaunchedEffect(state.attachmentDownload) {
         val artifact = state.attachmentDownload ?: return@LaunchedEffect
@@ -131,7 +155,7 @@ fun DoorOrderDetailRoute(
         },
         onMessage = { detail -> viewModel.sendMessage(detail.id) },
         onMessageChange = viewModel::setMessage,
-        onPickAttachment = { pickAttachment.launch(arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf")) },
+        onPickAttachment = { pickAttachment.launch(DoorAttachmentPolicy.mimeTypes.toTypedArray()) },
         onOpenAttachment = { detail, attachment -> viewModel.downloadAttachment(detail.id, attachment.id, attachment.filename) },
         onReload = { viewModel.loadDetail(orderId) },
         onRetryMessage = { viewModel.sendMessage(orderId) },
@@ -532,7 +556,7 @@ fun DoorOrderDetailScreen(
             OutlinedButton(
                 onClick = onPickAttachment,
                 modifier = Modifier.fillMaxWidth(),
-                enabled = !state.isActing && !state.isUploadingAttachment,
+                enabled = !state.isActing && !state.isUploadingAttachment && detail.status !in setOf("COMPLETED", "CANCELLED"),
             ) {
                 Text(stringResource(if (state.isUploadingAttachment) R.string.doors_attachment_uploading else R.string.doors_attachment_pick))
             }
@@ -615,6 +639,8 @@ private fun DoorField(
 }
 
 private fun amount(value: String?): BigInteger? = value?.toBigIntegerOrNull()
+
+private data class PickedDoorAttachment(val name: String, val mime: String, val bytes: ByteArray)
 
 private fun queryDisplayName(context: Context, uri: Uri): String? =
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
