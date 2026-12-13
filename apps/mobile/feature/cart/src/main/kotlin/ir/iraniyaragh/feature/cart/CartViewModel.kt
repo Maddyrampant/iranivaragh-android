@@ -98,7 +98,17 @@ class CartViewModel @Inject constructor(
 
     fun add(variantId: String) = mutate { repository.add(variantId, 1) }
 
-    fun setQuantity(variantId: String, quantity: Int) = mutate { repository.set(variantId, quantity) }
+    fun setQuantity(variantId: String, quantity: Int) {
+        val current = _state.value
+        if (current.isLoading || current.isMutating) return
+        val line = current.cart?.lines?.firstOrNull { it.variantId == variantId } ?: return
+        if (quantity == line.quantity) return
+        if (quantity !in 1..minOf(CART_QUANTITY_LIMIT, line.available)) {
+            _state.update { it.copy(notice = CartNotice.StockConflict) }
+            return
+        }
+        mutate { repository.set(variantId, quantity) }
+    }
 
     fun remove(variantId: String) = mutate { repository.remove(variantId) }
 

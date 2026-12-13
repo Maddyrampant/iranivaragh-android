@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.iraniyaragh.core.common.MoneyFormatter
+import ir.iraniyaragh.core.common.Persian
 import ir.iraniyaragh.core.model.PublicEstimateRequest
 import ir.iraniyaragh.core.designsystem.ErrorRow
 import ir.iraniyaragh.core.designsystem.IraniyaraghTokens
@@ -121,6 +122,10 @@ fun CartScreen(
             return@Column
         }
 
+        val exceedsStock = cart.lines.any { it.quantity > it.available }
+        if (exceedsStock) {
+            Text(stringResource(R.string.cart_quantity_stock_changed), color = MaterialTheme.colorScheme.error)
+        }
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm),
@@ -130,11 +135,13 @@ fun CartScreen(
                     title = line.title,
                     sku = line.sku,
                     quantity = line.quantity,
+                    available = line.available,
                     price = MoneyFormatter.toman(line.lineTotal.amount, stringResource(ir.iraniyaragh.core.designsystem.R.string.currency_toman)),
-                    enabled = !state.isMutating,
+                    enabled = !state.isMutating && !state.isLoading,
                     decreaseLabel = stringResource(R.string.cart_decrease),
                     increaseLabel = stringResource(R.string.cart_increase),
                     removeLabel = stringResource(R.string.cart_remove),
+                    onSetQuantity = { onSetQuantity(line.variantId, it) },
                     onIncrease = { onSetQuantity(line.variantId, line.quantity + 1) },
                     onDecrease = { onSetQuantity(line.variantId, line.quantity - 1) },
                     onRemove = { onRemove(line.variantId) },
@@ -174,7 +181,7 @@ fun CartScreen(
         }
         Button(
             onClick = onCheckoutClick,
-            enabled = cart.lines.isNotEmpty() && !state.isMutating,
+            enabled = cart.lines.isNotEmpty() && !state.isMutating && !state.isLoading && !exceedsStock,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.cart_checkout))
@@ -236,43 +243,60 @@ private fun CartLineRow(
     title: String,
     sku: String,
     quantity: Int,
+    available: Int,
     price: String,
     enabled: Boolean,
     decreaseLabel: String,
     increaseLabel: String,
     removeLabel: String,
+    onSetQuantity: (Int) -> Unit,
     onIncrease: () -> Unit,
     onDecrease: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    var editing by remember(enabled, quantity, available) { mutableStateOf(false) }
+    val cap = minOf(available, CART_QUANTITY_LIMIT)
     Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
+        Column(
             modifier = Modifier.padding(IraniyaraghTokens.SpacingSm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm),
+            verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingXs),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(sku, style = MaterialTheme.typography.bodySmall)
-                Text(price, style = MaterialTheme.typography.bodyMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(sku, style = MaterialTheme.typography.bodySmall)
+            Text(price, style = MaterialTheme.typography.bodyMedium)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingSm),
+            ) {
+                OutlinedButton(
+                    onClick = onDecrease,
+                    enabled = enabled && quantity - 1 in 1..cap,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = decreaseLabel },
+                ) { Text("−") }
+                OutlinedButton(
+                    onClick = { editing = true },
+                    enabled = enabled && cap > 0,
+                    modifier = Modifier.heightIn(min = 48.dp).weight(1f),
+                ) { Text(stringResource(R.string.cart_quantity_button, Persian.formatNumber(quantity.toLong()))) }
+                OutlinedButton(
+                    onClick = onIncrease,
+                    enabled = enabled && quantity < cap,
+                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = increaseLabel },
+                ) { Text("+") }
             }
-            OutlinedButton(
-                onClick = onDecrease,
-                enabled = enabled && quantity > 1,
-                modifier = Modifier.semantics { contentDescription = decreaseLabel },
-            ) { Text("−") }
-            Text(quantity.toString())
-            OutlinedButton(
-                onClick = onIncrease,
-                enabled = enabled && quantity < 999_999,
-                modifier = Modifier.semantics { contentDescription = increaseLabel },
-            ) { Text("+") }
             OutlinedButton(
                 onClick = onRemove,
                 enabled = enabled,
-                modifier = Modifier.semantics { contentDescription = removeLabel },
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = removeLabel },
             ) { Text(removeLabel) }
         }
+    }
+    if (editing && enabled) {
+        CartQuantityEditorDialog(
+            title = title, currentQuantity = quantity, available = available,
+            onCommit = { value -> editing = false; onSetQuantity(value) },
+            onDismiss = { editing = false },
+        )
     }
 }
 

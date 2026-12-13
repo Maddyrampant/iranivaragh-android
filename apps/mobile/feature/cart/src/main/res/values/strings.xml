@@ -34,4 +34,12 @@
     <string name="cart_coupon_confirmed">کد اعمال‌شده: %1$s</string>
     <string name="cart_coupon_format">کد معتبر از حروف، اعداد، فاصله، خط تیره یا زیرخط تشکیل می‌شود.</string>
     <string name="cart_coupon_unavailable">در حال حاضر امکان بررسی کد نیست. دوباره تلاش کنید.</string>
+    <string name="cart_quantity_edit">تغییر تعداد کالا</string>
+    <string name="cart_quantity_field">تعداد کالا</string>
+    <string name="cart_quantity_button">تعداد: %1$s</string>
+    <string name="cart_quantity_cap">از ۱ تا %1$s عدد</string>
+    <string name="cart_quantity_none">این مدل موجود نیست؛ آن را از سبد حذف کنید.</string>
+    <string name="cart_quantity_stock_changed">موجودی بعضی مدل‌ها تغییر کرده است. پیش از ادامهٔ خرید تعدادشان را اصلاح کنید.</string>
+    <string name="cart_quantity_save">ثبت تعداد</string>
+    <string name="cart_quantity_cancel">انصراف</string>
 </resources>
