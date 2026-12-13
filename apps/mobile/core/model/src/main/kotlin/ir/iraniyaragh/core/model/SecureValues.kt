@@ -109,7 +109,7 @@ data class SessionIdentity(val userId: String, val generation: String)
 
 enum class SessionEventReason { INVALIDATED, REPLAY_DETECTED, SIGNED_OUT }
 
-data class SessionEvent(val reason: SessionEventReason)
+data class SessionEvent(val reason: SessionEventReason, val generation: String)
 
 interface SessionStateProvider {
     val sessionState: kotlinx.coroutines.flow.StateFlow<SessionIdentity?>
