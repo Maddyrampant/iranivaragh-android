@@ -119,6 +119,10 @@ fun ProductCard(
                     status = product.stockStatus,
                     modifier = Modifier.padding(top = scale.spaceXs),
                 )
+                val badge = productCampaignBadge(product.id, LocalProductCampaigns.current)
+                if (badge != null) {
+                    ProductCampaignBadge(badge, Modifier.padding(top = scale.spaceXs))
+                }
                 if (product.stockStatus == StockStatus.IN_STOCK || product.stockStatus == StockStatus.LOW_STOCK) {
                     LocalPublicShippingCampaign.current?.let { campaign ->
                         ShippingCampaignNotice(campaign, Modifier.padding(top = scale.spaceXs))

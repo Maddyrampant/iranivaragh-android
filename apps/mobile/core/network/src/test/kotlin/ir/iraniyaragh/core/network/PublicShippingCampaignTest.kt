@@ -18,7 +18,7 @@ class PublicShippingCampaignTest {
     private val expiry = "2026-12-22T10:00:00Z"
     private val notice = PublicShippingNoticeDto(listOf("تهران", "کرج"), MoneyDto("200000001"))
     private val campaign = PublicCampaignItemDto(
-        "FREE_SHIPPING", false, scheduledStart, expiry, PublicCampaignScopeDto(true), notice,
+        "FREE_SHIPPING", false, scheduledStart, expiry, PublicCampaignScopeDto(true, emptyList()), notice,
     )
 
     @Test fun trustsOnlyExplicitPublicConditionsAndExactCampaignWindow() {
@@ -60,7 +60,7 @@ class PublicShippingCampaignTest {
                 .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
                 .build().create(PublicCampaignApi::class.java)
             val result = PublicShippingCampaignRepositoryImpl(api, json).campaigns()
-            assertEquals(listOf("تهران", "کرج"), (result as? AppResult.Success)?.data?.single()?.cities)
+            assertEquals(listOf("تهران", "کرج"), (result as? AppResult.Success)?.data?.shipping?.single()?.cities)
             val request = server.takeRequest()
             assertEquals("GET", request.method)
             assertEquals("/api/v1/promotions/public", request.target)

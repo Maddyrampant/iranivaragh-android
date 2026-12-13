@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import ir.iraniyaragh.core.ui.CompareActions
 import ir.iraniyaragh.core.ui.LocalCompareActions
 import ir.iraniyaragh.core.ui.LocalPublicShippingCampaign
+import ir.iraniyaragh.core.ui.LocalProductCampaigns
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -483,10 +484,11 @@ fun AppNavHost(
         },
     ) { padding ->
         val shippingCampaignViewModel: PublicShippingCampaignViewModel = hiltViewModel()
-        val shippingCampaign by shippingCampaignViewModel.state.collectAsStateWithLifecycle()
+        val publicCampaigns by shippingCampaignViewModel.state.collectAsStateWithLifecycle()
         CompositionLocalProvider(
             LocalCompareActions provides compareActions,
-            LocalPublicShippingCampaign provides shippingCampaign,
+            LocalPublicShippingCampaign provides publicCampaigns.shipping,
+            LocalProductCampaigns provides publicCampaigns.products,
         ) {
         NavDisplay(
             backStack = backStack,

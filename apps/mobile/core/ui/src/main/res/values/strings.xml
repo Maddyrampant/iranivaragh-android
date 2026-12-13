@@ -17,4 +17,6 @@
     <string name="shipping_campaign_millions">%1$s میلیون تومان</string>
     <string name="shipping_campaign_over">خرید بالای %1$s</string>
     <string name="shipping_campaign_at_least">خرید از %1$s</string>
+    <string name="product_campaign_tiered">خرید تعدادی</string>
+    <string name="product_campaign_scheduled">به‌زودی: %1$s</string>
 </resources>
