@@ -53,4 +53,11 @@
     <string name="native_account_title">حساب کاربری</string>
     <string name="native_account_unavailable">ورود مستقیم در اپ هنوز فعال نیست. می‌توانی بدون ورود در اپ محصولات را ببینی یا حساب کاربری را در وب باز کنی.</string>
     <string name="native_account_web">حساب کاربری در سایت</string>
+    <string name="checkout_gate_title">برای ادامهٔ خرید وارد شوید</string>
+    <string name="checkout_gate_native_message">بعد از ورود، به سبد برمی‌گردید تا اقلام و تعداد را پیش از ثبت سفارش بررسی کنید.</string>
+    <string name="checkout_gate_web_message">ورود و ثبت سفارش فعلاً از سایت انجام می‌شود. سبد داخل برنامه خودکار به مرورگر منتقل نمی‌شود.</string>
+    <string name="checkout_gate_sign_in">ورود به حساب مشتری</string>
+    <string name="checkout_gate_web_account">ادامه در سایت ایرانی یراق</string>
+    <string name="checkout_gate_back">بازگشت به سبد خرید</string>
+    <string name="checkout_gate_browser_error">مرورگر باز نشد. دوباره تلاش کنید.</string>
 </resources>

@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -527,11 +528,41 @@ fun AppNavHost(
                     )
                 }
                 entry<AppRoute.Checkout> {
-                    CheckoutRoute(
-                        onOrderCreated = { orderId -> backStack.add(AppRoute.OrderDetail(orderId)) },
-                        onBack = { backStack.removeLastOrNull() },
-                        modifier = Modifier.padding(padding),
-                    )
+                    val sessionStatus: SessionStatusViewModel = hiltViewModel()
+                    val identity by sessionStatus.sessionState.collectAsStateWithLifecycle()
+                    var signingInForCheckout by rememberSaveable { mutableStateOf(false) }
+                    val checkoutModifier = Modifier.padding(padding)
+                    val browserError = stringResource(R.string.checkout_gate_browser_error)
+                    LaunchedEffect(identity, signingInForCheckout) {
+                        if (identity != null && signingInForCheckout && backStack.lastOrNull() == AppRoute.Checkout) {
+                            // Return to cart to review the account basket after the normal guest merge.
+                            backStack.removeLastOrNull()
+                            if (backStack.lastOrNull() != AppRoute.Cart) backStack.add(AppRoute.Cart)
+                        }
+                    }
+                    when {
+                        identity != null && !signingInForCheckout -> CheckoutRoute(
+                            onOrderCreated = { orderId -> backStack.add(AppRoute.OrderDetail(orderId)) },
+                            onBack = { backStack.removeLastOrNull() },
+                            modifier = checkoutModifier,
+                        )
+                        identity == null && signingInForCheckout && BuildConfig.NATIVE_CUSTOMER_AUTH -> AuthRoute(
+                            onAuthenticated = {}, // Session state, not the UI callback, controls checkout.
+                            onPrivacyClick = { backStack.add(AppRoute.Privacy) },
+                            modifier = checkoutModifier,
+                        )
+                        else -> CheckoutSignInGate(
+                            nativeSignInAvailable = BuildConfig.NATIVE_CUSTOMER_AUTH,
+                            onNativeSignIn = { signingInForCheckout = true },
+                            onWebAccount = {
+                                if (runCatching { openVerifiedLink(context, LegalLinks.ACCOUNT_URL) }.isFailure) {
+                                    scope.launch { snackbar.showSnackbar(browserError) }
+                                }
+                            },
+                            onBackToCart = { backStack.removeLastOrNull() },
+                            modifier = checkoutModifier,
+                        )
+                    }
                 }
                 entry<AppRoute.Orders> {
                     OrdersRoute(
