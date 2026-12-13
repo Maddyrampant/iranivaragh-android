@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -365,6 +366,8 @@ fun AppNavHost(
     val backStack = rememberNavBackStack(AppRoute.Home)
     val comparison: ComparisonViewModel = hiltViewModel()
     val comparisonState by comparison.state.collectAsStateWithLifecycle()
+    val pendingComparisonProduct by comparison.pendingProduct.collectAsStateWithLifecycle()
+    val resources = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val limitMessage = stringResource(R.string.compare_limit)
@@ -546,6 +549,7 @@ fun AppNavHost(
                         }
                     } else if (identity == null) {
                         AuthRoute(
+                            onPrivacyClick = { backStack.add(AppRoute.Privacy) },
                             onAuthenticated = {
                                 backStack.clear()
                                 backStack.add(AppRoute.Account)
@@ -571,6 +575,19 @@ fun AppNavHost(
                         onProduct = { slug -> navigate(AppRoute.Product(slug)) },
                         onRemove = { slug -> scope.launch { if (!comparison.remove(slug)) snackbar.showSnackbar(storageMessage) } },
                         onRetry = comparison::reload,
+                        pendingProduct = pendingComparisonProduct,
+                        onAddOne = { productId ->
+                            scope.launch {
+                                val messageId = when (comparison.addOne(productId)) {
+                                    ComparisonCartResult.Added -> R.string.compare_cart_added
+                                    ComparisonCartResult.AlreadyAdded -> R.string.compare_cart_exists
+                                    ComparisonCartResult.CartChanged -> R.string.compare_cart_changed
+                                    ComparisonCartResult.Unavailable -> R.string.compare_cart_unavailable
+                                    ComparisonCartResult.Busy -> null
+                                }
+                                messageId?.let { snackbar.showSnackbar(resources.getString(it)) }
+                            }
+                        },
                         modifier = Modifier.padding(padding),
                     )
                 }

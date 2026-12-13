@@ -2,6 +2,8 @@
 <resources>
     <string name="auth_title">ورود به حساب</string>
     <string name="auth_subtitle">کد تأیید تک\u200cبار مصرف به شماره موبایل شما ارسال می\u200cشود.</string>
+    <string name="auth_privacy_disclosure">شماره موبایل برای ارسال کد تأیید و ورود به حساب استفاده می‌شود. نام دستگاه اختیاری است و در فهرست نشست‌های حساب نمایش داده می‌شود.</string>
+    <string name="auth_privacy_link">سیاست حریم خصوصی</string>
     <string name="auth_mobile">شماره موبایل</string>
     <string name="auth_request_otp">دریافت کد تأیید</string>
     <string name="auth_otp_code">کد تأیید</string>

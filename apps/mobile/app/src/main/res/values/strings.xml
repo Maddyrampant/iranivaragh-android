@@ -42,6 +42,13 @@
     <string name="compare_open_product">دیدن محصول</string>
     <string name="compare_items_unavailable">برخی محصولات از فروشگاه دریافت نشدند.</string>
     <string name="compare_retry">تلاش دوباره</string>
+    <string name="compare_add">افزودن به سبد</string>
+    <string name="compare_adding">در حال افزودن…</string>
+    <string name="compare_choose_variant">انتخاب مدل</string>
+    <string name="compare_cart_added">به سبد اضافه شد. تعداد را می\u200cتوانی در سبد خرید تغییر بدهی.</string>
+    <string name="compare_cart_exists">این مدل در سبد هست. تعداد را در سبد خرید تغییر بده.</string>
+    <string name="compare_cart_changed">قیمت یا تعداد سبد تغییر کرد؛ سبد خرید را بررسی کن.</string>
+    <string name="compare_cart_unavailable">کالا اضافه نشد؛ جزئیات محصول یا سبد خرید را بررسی کن.</string>
     <string name="native_account_title">حساب کاربری</string>
     <string name="native_account_unavailable">ورود مستقیم در اپ هنوز فعال نیست. می‌توانی بدون ورود در اپ محصولات را ببینی یا حساب کاربری را در وب باز کنی.</string>
     <string name="native_account_web">حساب کاربری در سایت</string>

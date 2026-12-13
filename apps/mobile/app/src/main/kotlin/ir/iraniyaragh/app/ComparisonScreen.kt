@@ -37,6 +37,8 @@ import ir.iraniyaragh.core.common.AppResult
 import ir.iraniyaragh.core.datastore.SettingsDataStore
 import ir.iraniyaragh.core.designsystem.LoadingRow
 import ir.iraniyaragh.core.designsystem.PriceText
+import ir.iraniyaragh.core.model.CartOutcome
+import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CatalogRepository
 import ir.iraniyaragh.core.model.ProductDetail
 import ir.iraniyaragh.core.model.TechnicalComparisonCell
@@ -68,10 +70,13 @@ enum class CompareChange { APPLIED, LIMIT, ERROR }
 class ComparisonViewModel @Inject constructor(
     private val settings: SettingsDataStore,
     private val catalog: CatalogRepository,
+    private val cart: CartRepository,
 ) : ViewModel() {
     private val current = MutableStateFlow(ComparisonState())
     val state = current.asStateFlow()
     private val attempts = MutableStateFlow(0)
+    private val pendingPurchase = MutableStateFlow<String?>(null)
+    val pendingProduct = pendingPurchase.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -95,6 +100,34 @@ class ComparisonViewModel @Inject constructor(
     }
 
     fun reload() { attempts.value++ }
+
+    suspend fun addOne(productId: String): ComparisonCartResult {
+        val detail = current.value.products.firstOrNull { it.product.id == productId }
+            ?: return ComparisonCartResult.Unavailable
+        val choice = comparisonPurchaseChoice(detail.variants) as? ComparisonPurchaseChoice.Direct
+            ?: return ComparisonCartResult.Unavailable
+        if (!pendingPurchase.compareAndSet(null, productId)) return ComparisonCartResult.Busy
+        return try {
+            if (cart.cart.value?.lines?.any { it.variantId == choice.variantId } == true) {
+                ComparisonCartResult.AlreadyAdded
+            } else {
+                when (val result = cart.add(choice.variantId, 1)) {
+                    is AppResult.Failure -> ComparisonCartResult.Unavailable
+                    is AppResult.Success -> when (val outcome = result.data) {
+                        is CartOutcome.Updated -> when {
+                            outcome.cart.lines.none { it.variantId == choice.variantId } -> ComparisonCartResult.Unavailable
+                            outcome.warnings.isNotEmpty() -> ComparisonCartResult.CartChanged
+                            else -> ComparisonCartResult.Added
+                        }
+                        is CartOutcome.QuoteChanged -> ComparisonCartResult.CartChanged
+                        is CartOutcome.StockConflict -> ComparisonCartResult.Unavailable
+                    }
+                }
+            }
+        } finally {
+            pendingPurchase.value = null
+        }
+    }
 
     suspend fun toggle(slug: String): CompareChange = try {
         if (settings.toggleComparison(slug)) CompareChange.APPLIED else CompareChange.LIMIT
@@ -144,6 +177,8 @@ internal fun ComparisonScreen(
     onProduct: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRetry: () -> Unit,
+    onAddOne: (String) -> Unit,
+    pendingProduct: String?,
     modifier: Modifier = Modifier,
 ) {
     var differences by rememberSaveable { mutableStateOf(false) }
@@ -186,6 +221,18 @@ internal fun ComparisonScreen(
                             product.startingPrice?.let { PriceText(it.amount) }
                             TextButton(onClick = { onProduct(product.slug) }) {
                                 Text(stringResource(R.string.compare_open_product))
+                            }
+                            when (comparisonPurchaseChoice(detail.variants)) {
+                                is ComparisonPurchaseChoice.Direct -> Button(
+                                    onClick = { onAddOne(product.id) },
+                                    enabled = pendingProduct == null,
+                                ) {
+                                    Text(stringResource(if (pendingProduct == product.id) R.string.compare_adding else R.string.compare_add))
+                                }
+                                ComparisonPurchaseChoice.Choose -> TextButton(onClick = { onProduct(product.slug) }) {
+                                    Text(stringResource(R.string.compare_choose_variant))
+                                }
+                                ComparisonPurchaseChoice.Unavailable -> Unit
                             }
                             TextButton(onClick = { onRemove(product.slug) }) {
                                 Text(stringResource(R.string.compare_remove))

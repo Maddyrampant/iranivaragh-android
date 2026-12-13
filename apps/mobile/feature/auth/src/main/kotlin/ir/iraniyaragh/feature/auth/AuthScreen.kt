@@ -13,6 +13,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import ir.iraniyaragh.core.designsystem.errorLabel
 @Composable
 fun AuthRoute(
     onAuthenticated: () -> Unit,
+    onPrivacyClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel: AuthViewModel = hiltViewModel()
@@ -52,6 +54,7 @@ fun AuthRoute(
         onRetry = {
             if (state.challengeId != null) viewModel.verifyOtp() else viewModel.requestOtp()
         },
+        onPrivacyClick = onPrivacyClick,
         modifier = modifier,
     )
 }
@@ -65,6 +68,7 @@ fun AuthScreen(
     onDeviceNameChange: (String) -> Unit,
     onVerifyOtp: () -> Unit,
     onRetry: () -> Unit,
+    onPrivacyClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scale = designScale()
@@ -82,6 +86,14 @@ fun AuthScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            stringResource(R.string.auth_privacy_disclosure),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = onPrivacyClick) {
+            Text(stringResource(R.string.auth_privacy_link))
+        }
         OutlinedTextField(
             value = state.mobile,
             onValueChange = onMobileChange,
@@ -170,6 +182,7 @@ private fun AuthScreenPreview() {
             onDeviceNameChange = {},
             onVerifyOtp = {},
             onRetry = {},
+            onPrivacyClick = {},
         )
     }
 }
