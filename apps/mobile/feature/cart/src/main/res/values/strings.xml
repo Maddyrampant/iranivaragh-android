@@ -18,4 +18,15 @@
     <string name="cart_shipping">هزینه ارسال</string>
     <string name="cart_total">مبلغ قابل پرداخت</string>
     <string name="cart_retry">تلاش مجدد</string>
+    <string name="cart_check_shipping">بررسی ارسال رایگان</string>
+    <string name="cart_shipping_estimate_note">استان و شهر را انتخاب کنید. این برآورد برای همین سبد است؛ هزینهٔ نهایی در مرحلهٔ پرداخت مشخص می‌شود.</string>
+    <string name="cart_shipping_estimate_error">برآورد ارسال دریافت نشد.</string>
+    <string name="cart_shipping_province">انتخاب استان</string>
+    <string name="cart_shipping_city">انتخاب شهر</string>
+    <string name="cart_shipping_close">بستن</string>
+    <string name="cart_shipping_not_offered">ارسال رایگان برای این سبد و مقصد تأیید نشد.</string>
+    <string name="cart_shipping_free_method">ارسال رایگان با «%1$s» برای این سبد تأیید شد.</string>
+    <string name="cart_shipping_progress_method">تا ارسال رایگان با «%1$s»</string>
+    <string name="cart_shipping_remaining_amount">مبلغ باقی‌مانده: %1$s</string>
+    <string name="cart_shipping_remaining_quantity">تعداد باقی‌مانده: %1$d عدد</string>
 </resources>

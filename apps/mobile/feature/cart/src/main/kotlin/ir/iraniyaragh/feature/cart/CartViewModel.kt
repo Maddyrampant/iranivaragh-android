@@ -9,6 +9,11 @@ import ir.iraniyaragh.core.model.CartMergeWarning
 import ir.iraniyaragh.core.model.CartOutcome
 import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CartView
+import ir.iraniyaragh.core.model.BasketShippingEstimate
+import ir.iraniyaragh.core.model.CheckoutRepository
+import ir.iraniyaragh.core.model.DeliveryDestination
+import ir.iraniyaragh.core.model.PublicCommerceEstimateRepository
+import ir.iraniyaragh.core.model.PublicEstimateRequest
 import ir.iraniyaragh.core.model.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,9 +42,27 @@ data class CartUiState(
 class CartViewModel @Inject constructor(
     private val repository: CartRepository,
     private val sessionManager: SessionManager,
+    private val checkoutRepository: CheckoutRepository,
+    private val publicEstimates: PublicCommerceEstimateRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CartUiState())
     val state: StateFlow<CartUiState> = _state.asStateFlow()
+    val customerSession = sessionManager.sessionState
+    suspend fun deliveryDestinations() = checkoutRepository.destinations()
+
+    suspend fun estimateGuestShipping(
+        lines: List<PublicEstimateRequest>,
+        destination: DeliveryDestination,
+    ): AppResult<BasketShippingEstimate> {
+        val current = _state.value
+        if (customerSession.value != null || current.isLoading || current.isMutating ||
+            current.cart?.promotion?.couponCode != null || current.cart?.lines?.map {
+                PublicEstimateRequest(it.variantId, it.quantity)
+            } != lines
+        ) return AppResult.Failure(AppError(ir.iraniyaragh.core.common.AppErrorKind.VALIDATION))
+        return publicEstimates.estimateShipping(lines, destination)
+    }
+
     private var mergedGeneration: String? = null
 
     init {

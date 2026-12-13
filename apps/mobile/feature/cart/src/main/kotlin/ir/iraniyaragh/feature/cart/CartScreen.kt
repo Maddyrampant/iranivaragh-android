@@ -16,6 +16,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.iraniyaragh.core.common.MoneyFormatter
+import ir.iraniyaragh.core.model.PublicEstimateRequest
 import ir.iraniyaragh.core.designsystem.ErrorRow
 import ir.iraniyaragh.core.designsystem.IraniyaraghTokens
 import ir.iraniyaragh.core.designsystem.LoadingRow
@@ -36,6 +40,19 @@ fun CartRoute(
 ) {
     val viewModel: CartViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val customer by viewModel.customerSession.collectAsStateWithLifecycle()
+    val basket = state.cart?.lines.orEmpty().map { PublicEstimateRequest(it.variantId, it.quantity) }
+    val canEstimate = customer == null && state.cart?.promotion?.couponCode == null &&
+        !state.isLoading && !state.isMutating && basket.isNotEmpty()
+    var estimateOpen by remember(basket, canEstimate) { mutableStateOf(false) }
+    if (estimateOpen && canEstimate) {
+        GuestShippingDialog(
+            lines = basket,
+            loadDestinations = viewModel::deliveryDestinations,
+            estimate = viewModel::estimateGuestShipping,
+            onDismiss = { estimateOpen = false },
+        )
+    }
     CartScreen(
         state = state,
         onReload = viewModel::load,
@@ -48,6 +65,7 @@ fun CartRoute(
         onDismissNotice = viewModel::dismissNotice,
         onCheckoutClick = onCheckoutClick,
         modifier = modifier,
+        onEstimateShipping = if (canEstimate) ({ estimateOpen = true }) else null,
     )
 }
 
@@ -64,6 +82,7 @@ fun CartScreen(
     onDismissNotice: () -> Unit,
     onCheckoutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onEstimateShipping: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -114,6 +133,13 @@ fun CartScreen(
                     onDecrease = { onSetQuantity(line.variantId, line.quantity - 1) },
                     onRemove = { onRemove(line.variantId) },
                 )
+            }
+            if (onEstimateShipping != null) {
+                item {
+                    OutlinedButton(onClick = onEstimateShipping, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.cart_check_shipping))
+                    }
+                }
             }
             item {
                 OutlinedTextField(

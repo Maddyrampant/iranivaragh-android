@@ -11,6 +11,23 @@ data class PublicLineEstimate(
     val needsDestination: Boolean,
 )
 
+sealed interface BasketShippingEstimate {
+    data object NotOffered : BasketShippingEstimate
+    data object ChooseDestination : BasketShippingEstimate
+    data class Free(val methodTitle: String) : BasketShippingEstimate
+    data class Progress(
+        val methodTitle: String,
+        val remainingAmount: Money,
+        val remainingQuantity: Int,
+        val percent: Int,
+    ) : BasketShippingEstimate
+}
+
 interface PublicCommerceEstimateRepository {
+    suspend fun estimateShipping(
+        lines: List<PublicEstimateRequest>,
+        destination: DeliveryDestination?,
+    ): AppResult<BasketShippingEstimate>
+
     suspend fun estimate(request: PublicEstimateRequest): AppResult<PublicLineEstimate>
 }
