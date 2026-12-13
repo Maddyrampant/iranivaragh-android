@@ -15,6 +15,7 @@ import ir.iraniyaragh.core.model.CheckoutRepository
 import ir.iraniyaragh.core.model.CreditRepository
 import ir.iraniyaragh.core.model.CustomerProfileRepository
 import ir.iraniyaragh.core.model.CustomerProjectsRepository
+import ir.iraniyaragh.core.model.CustomerTradeRepository
 import ir.iraniyaragh.core.model.DoorRepository
 import ir.iraniyaragh.core.model.IdempotencyStore
 import ir.iraniyaragh.core.model.InvoiceRepository
@@ -273,6 +274,14 @@ object NetworkModule {
     @Provides
     @Singleton
     fun paymentHandoffLauncher(impl: PaymentHandoffLauncherImpl): PaymentHandoffLauncher = impl
+
+    @Provides
+    @Singleton
+    fun customerTradeApi(retrofit: Retrofit): CustomerTradeApi = retrofit.create(CustomerTradeApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customerTradeRepository(impl: CustomerTradeRepositoryImpl): CustomerTradeRepository = impl
 
     @Provides
     @Singleton

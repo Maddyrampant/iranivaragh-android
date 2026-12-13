@@ -94,4 +94,15 @@
     <string name="projects_remove_item">حذف کالا از این فهرست</string>
     <string name="projects_cancel">انصراف</string>
     <string name="projects_reload">بازخوانی پروژه‌ها</string>
+    <string name="trade_title">حساب همکاری</string>
+    <string name="trade_sign_in_required">برای دیدن یا ثبت درخواست همکاری، وارد حساب مشتری شوید.</string>
+    <string name="trade_none">هنوز درخواست همکاری ثبت نشده است.</string>
+    <string name="trade_business_name">نام کسب‌وکار</string>
+    <string name="trade_apply">ارسال درخواست همکاری</string>
+    <string name="trade_pending">درخواست ثبت شده و در انتظار بررسی است.</string>
+    <string name="trade_approved">حساب همکاری تأیید شده است.</string>
+    <string name="trade_rejected">درخواست قبلی رد شده است.</string>
+    <string name="trade_revoked">حساب همکاری غیرفعال شده است.</string>
+    <string name="trade_reload">به‌روزرسانی وضعیت</string>
+    <string name="trade_error">دریافت یا ثبت درخواست همکاری تأیید نشد.</string>
 </resources>
