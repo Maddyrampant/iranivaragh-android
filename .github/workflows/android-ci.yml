@@ -42,7 +42,7 @@ jobs:
         run: python3 -m unittest discover -s scripts -p 'test_ci_*.py'
       - name: Build and verify the debug app
         run: |
-          ./gradlew --no-daemon --stacktrace --max-workers=3 testDebugUnitTest lintDebug assembleDebug
+          bash scripts/ci-gradle-bootstrap-retry.sh ./gradlew --no-daemon --stacktrace --max-workers=3 testDebugUnitTest lintDebug assembleDebug
           python3 scripts/ci-verify-android.py unit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
