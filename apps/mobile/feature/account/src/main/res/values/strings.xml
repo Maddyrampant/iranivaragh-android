@@ -136,4 +136,6 @@
     <string name="alert_update_error">تغییر اعلان تأیید نشد. وضعیت فعلی را دوباره بررسی کنید.</string>
     <string name="alert_refresh">بررسی دوبارهٔ تنظیمات اعلان</string>
     <string name="alert_open_related">مشاهدهٔ مورد مرتبط</string>
+    <string name="notifications_sign_in_hint">برای دیدن اعلان‌های حساب خود وارد شوید.</string>
+    <string name="notifications_older">نمایش اعلان‌های قدیمی‌تر</string>
 </resources>

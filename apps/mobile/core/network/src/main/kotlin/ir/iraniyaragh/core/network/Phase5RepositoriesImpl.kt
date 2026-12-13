@@ -45,7 +45,7 @@ class NotificationRepositoryImpl(
     override suspend fun setRead(id: String, read: Boolean) = executeEnvelope(
         json = json,
         call = { if (read) api.read(id) else api.unread(id) },
-        transform = { Unit },
+        transform = { it.toItem().takeIf { item -> item.id == id && item.read == read } },
     )
 }
 

@@ -20,5 +20,12 @@ class CommerceAlertDestinationTest {
         assertNull(note("COMMERCE_CART", "/products/a").commerceDestination())
     }
 
+    @Test fun orderEventsOpenOnlyTheirExpectedInternalOrderRoute() {
+        assertEquals(CommerceAlertDestination.Order("ord-42"), note("PAYMENT_VERIFIED", "/orders/ord-42").commerceDestination())
+        assertNull(note("PAYMENT_VERIFIED", "/orders/%2Fadmin").commerceDestination())
+        assertNull(note("ORDER_CREATED", "/orders/../cart").commerceDestination())
+        assertNull(note("COMMERCE_CART", "/orders/ord-42").commerceDestination())
+    }
+
     private fun note(kind: String, path: String) = NotificationItem("n", kind, "fixture", "fixture", path, false, "2026-12-14T01:00Z")
 }

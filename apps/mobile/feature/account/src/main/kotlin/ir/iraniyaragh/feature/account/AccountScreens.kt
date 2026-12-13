@@ -67,14 +67,26 @@ fun AccountServicesRoute(
 fun NotificationsRoute(
     modifier: Modifier = Modifier,
     onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
+    onSignIn: () -> Unit = {},
 ) {
     val viewModel: NotificationsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val identity by viewModel.identity.collectAsStateWithLifecycle()
+    if (identity == null) {
+        val scale = designScale()
+        Column(modifier.padding(scale.contentPadding), verticalArrangement = Arrangement.spacedBy(scale.spaceMd)) {
+            Text(stringResource(R.string.notifications_sign_in_hint))
+            Button(onClick = onSignIn) { Text(stringResource(R.string.loyalty_sign_in)) }
+        }
+        return
+    }
+    val visible = if (state.identity == identity) state else NotificationsUiState(identity = identity, isLoading = true)
     NotificationsScreen(
-        state = state,
-        onReload = { viewModel.load() },
+        state = visible,
+        onReload = viewModel::load,
         onMarkAllRead = viewModel::markAllRead,
         onSetRead = viewModel::setRead,
+        onLoadMore = viewModel::loadMore,
         modifier = modifier,
         onOpenCommerceAlert = onOpenCommerceAlert,
         cartReminder = { CartCommerceReminderControls() },
@@ -242,6 +254,7 @@ fun NotificationsScreen(
     modifier: Modifier = Modifier,
     onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
     cartReminder: @Composable () -> Unit = {},
+    onLoadMore: () -> Unit = {},
 ) {
     val scale = designScale()
     Column(
@@ -286,18 +299,27 @@ fun NotificationsScreen(
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
                             Text(item.body)
                             item.commerceDestination()?.let { destination ->
-                                OutlinedButton(onClick = { onOpenCommerceAlert(destination) }) {
+                                OutlinedButton(onClick = {
+                                    if (!item.read) onSetRead(item.id, true)
+                                    onOpenCommerceAlert(destination)
+                                }) {
                                     Text(stringResource(R.string.alert_open_related))
                                 }
                             }
                             Text(Persian.toPersianDigits(item.createdAt), style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 onClick = { onSetRead(item.id, !item.read) },
-                                enabled = !state.isActing,
+                                enabled = !state.isActing && !state.isLoading,
                             ) {
                                 Text(stringResource(if (item.read) R.string.notifications_unread_action else R.string.notifications_read))
                             }
                         }
+                    }
+                }
+                if (state.page?.nextCursor != null) item {
+                    OutlinedButton(onClick = onLoadMore, enabled = !state.isLoading && !state.isActing,
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.notifications_older))
                     }
                 }
             }

@@ -703,11 +703,13 @@ fun AppNavHost(
                 entry<AppRoute.Notifications> {
                     NotificationsRoute(
                         modifier = Modifier.padding(padding),
+                        onSignIn = { navigate(AppRoute.Account) },
                         onOpenCommerceAlert = { target ->
                             when (target) {
                                 CommerceAlertDestination.Cart -> navigate(AppRoute.Cart)
                                 CommerceAlertDestination.Catalog -> navigate(AppRoute.Catalog())
                                 is CommerceAlertDestination.Product -> navigate(AppRoute.Product(target.slug))
+                                is CommerceAlertDestination.Order -> navigate(AppRoute.OrderDetail(target.id))
                             }
                         },
                     )

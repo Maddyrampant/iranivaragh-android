@@ -25,11 +25,16 @@ sealed interface CommerceAlertDestination {
     data object Cart : CommerceAlertDestination
     data object Catalog : CommerceAlertDestination
     data class Product(val slug: String) : CommerceAlertDestination
+    data class Order(val id: String) : CommerceAlertDestination
 }
 
 private val storefrontSlug = Regex("[\\p{L}\\p{M}\\p{N}_-]{1,191}")
 
-/** Notification data can open only the catalog, a known product route, or the user's own in-app cart. */
+private val customerOrderKind = setOf("ORDER_CREATED", "ORDER_CANCELLED", "ORDER_EXPIRED", "PAYMENT_VERIFIED",
+    "PAYMENT_FAILED", "PAYMENT_REFUNDED", "SHIPMENT_DISPATCHED", "SHIPMENT_DELIVERED", "DOOR_QUOTE_APPROVED")
+private val orderIdPattern = Regex("[A-Za-z0-9_-]{1,191}")
+
+/** Only verified in-app destinations; order ownership remains enforced by the order API. */
 fun NotificationItem.commerceDestination(): CommerceAlertDestination? {
     val raw = href?.takeIf { it.length in 1..200 && it.startsWith("/") && !it.startsWith("//") } ?: return null
     val uri = runCatching { URI(raw) }.getOrNull() ?: return null
@@ -43,6 +48,9 @@ fun NotificationItem.commerceDestination(): CommerceAlertDestination? {
                 ?.let { CommerceAlertDestination.Product(it) }
             else -> null
         }
+        in customerOrderKind -> if (path.startsWith("/orders/")) {
+            path.removePrefix("/orders/").takeIf(orderIdPattern::matches)?.let { CommerceAlertDestination.Order(it) }
+        } else null
         else -> null
     }
 }

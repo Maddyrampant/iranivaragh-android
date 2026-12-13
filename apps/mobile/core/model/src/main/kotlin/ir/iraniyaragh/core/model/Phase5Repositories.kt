@@ -6,7 +6,7 @@ interface NotificationRepository {
     suspend fun list(cursor: String? = null, unreadOnly: Boolean = false): AppResult<NotificationPage>
     suspend fun unreadCount(): AppResult<Int>
     suspend fun markAllRead(): AppResult<Int>
-    suspend fun setRead(id: String, read: Boolean): AppResult<Unit>
+    suspend fun setRead(id: String, read: Boolean): AppResult<NotificationItem>
 }
 
 interface CreditRepository {
