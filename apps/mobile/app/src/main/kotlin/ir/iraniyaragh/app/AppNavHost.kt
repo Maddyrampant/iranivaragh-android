@@ -581,6 +581,7 @@ fun AppNavHost(
                         orderId = route.orderId,
                         onBack = { backStack.removeLastOrNull() },
                         modifier = Modifier.padding(padding),
+                        onOpenCart = { backStack.add(AppRoute.Cart) },
                     )
                 }
                 entry<AppRoute.PaymentResult> { route ->

@@ -52,6 +52,11 @@ interface CartRepository {
     suspend fun syncAfterLogin(): AppResult<CartOutcome>
 }
 
+/** Repeat purchase adds previous order lines to the current account cart, never creates an order. */
+interface CartReorderRepository {
+    suspend fun reorder(orderId: String): AppResult<CartView>
+}
+
 interface CheckoutRepository {
     suspend fun destinations(): AppResult<DeliveryGeography>
     suspend fun preview(address: CheckoutAddress): AppResult<CheckoutPreview>

@@ -32,7 +32,8 @@ class CommerceReconciliationWorker @AssistedInject constructor(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (runAttemptCount >= MAX_ATTEMPTS) return Result.failure()
-        val operations = store.recoverable()
+        // A repeat purchase may only be retried by the user with the original cart key.
+        val operations = store.recoverable().filter { it.kind != CART_REORDER_KIND }
         if (operations.isEmpty()) return Result.success()
         var shouldRetry = false
         operations.forEach { operation ->

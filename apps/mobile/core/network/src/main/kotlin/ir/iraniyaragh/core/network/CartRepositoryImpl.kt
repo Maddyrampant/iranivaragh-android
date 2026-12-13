@@ -5,6 +5,8 @@ import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.AppResult
 import ir.iraniyaragh.core.model.CartOutcome
 import ir.iraniyaragh.core.model.CartRepository
+import ir.iraniyaragh.core.model.CartReorderRepository
+import ir.iraniyaragh.core.model.IdempotencyStore
 import ir.iraniyaragh.core.model.CartView
 import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.network.dto.ApiEnvelope
@@ -18,7 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import retrofit2.Response
 import javax.inject.Inject
+import javax.inject.Singleton
 
+@Singleton
 class CartRepositoryImpl @Inject constructor(
     private val guestApi: GuestCartApi,
     private val cartApi: CartApi,
@@ -26,7 +30,8 @@ class CartRepositoryImpl @Inject constructor(
     private val sessionManager: SessionManager,
     private val cookies: GuestCartCookieJar,
     private val idempotency: IdempotencyRunner,
-) : CartRepository {
+    private val idempotencyStore: IdempotencyStore,
+) : CartRepository, CartReorderRepository {
     private val _cart = MutableStateFlow<CartView?>(null)
     override val cart: StateFlow<CartView?> = _cart.asStateFlow()
 
@@ -81,6 +86,43 @@ class CartRepositoryImpl @Inject constructor(
         }
         val result = executeCart { cartApi.removeCoupon() }
         return result.asCartOutcome(null) { currentCart() }
+    }
+
+    override suspend fun reorder(orderId: String): AppResult<CartView> {
+        if (!reorderIdPattern.matches(orderId)) {
+            return AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "INVALID_REQUEST"))
+        }
+        val identity = sessionManager.sessionState.value
+            ?: return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "CUSTOMER_ACCOUNT_REQUIRED"))
+        val scope = "user:${identity.userId}:order:$orderId"
+        val operation = idempotencyStore.reserve(CART_REORDER_KIND, scope, "reorder:$orderId", """{"orderId":"$orderId"}""")
+        if (operation.attempts > 0 && !reorderReplayStillSafe(operation.createdAt, System.currentTimeMillis())) {
+            // The server's idempotency history expires. Never resend an ambiguous old attempt.
+            return AppResult.Failure(AppError(AppErrorKind.CONFLICT, code = "REORDER_REVIEW_CART"))
+        }
+        if (sessionManager.sessionState.value?.generation != identity.generation) {
+            return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "AUTH_SESSION_INVALID"))
+        }
+        idempotencyStore.recordAttempt(operation.key)
+        val result = executeEnvelope(json, { cartApi.reorder(orderId, operation.key) }) { payload ->
+            payload.cart.toDomainOrNull()?.takeIf {
+                !it.id.isNullOrBlank() && it.lines.isNotEmpty() && it.lines.size == payload.cart.lines.size
+            }
+        }
+        when (result) {
+            is AppResult.Success -> idempotencyStore.markSucceeded(operation.key)
+            is AppResult.Failure -> {
+                // Transport ambiguity and authentication changes preserve the key for an explicit retry.
+                if (!result.error.isUncertain() && result.error.kind !in setOf(AppErrorKind.UNAUTHORIZED, AppErrorKind.RATE_LIMITED)) {
+                    idempotencyStore.markFailed(operation.key, result.error.asLabel())
+                }
+            }
+        }
+        if (sessionManager.sessionState.value?.generation != identity.generation) {
+            return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "AUTH_SESSION_INVALID"))
+        }
+        if (result is AppResult.Success) _cart.value = result.data
+        return result
     }
 
     override suspend fun syncAfterLogin(): AppResult<CartOutcome> {
@@ -166,6 +208,14 @@ class CartRepositoryImpl @Inject constructor(
         else -> null
     }
 }
+
+internal const val CART_REORDER_KIND = "CART_REORDER"
+private const val REORDER_SAFE_REPLAY_MS = 23L * 60L * 60L * 1_000L
+
+internal fun reorderReplayStillSafe(createdAt: Long, now: Long): Boolean =
+    now >= createdAt && now - createdAt < REORDER_SAFE_REPLAY_MS
+
+private val reorderIdPattern = Regex("[A-Za-z0-9_-]{1,191}")
 
 private fun AppResult<CartView>.mapOf(): AppResult<CartOutcome> = when (this) {
     is AppResult.Success -> AppResult.Success(CartOutcome.Updated(data))

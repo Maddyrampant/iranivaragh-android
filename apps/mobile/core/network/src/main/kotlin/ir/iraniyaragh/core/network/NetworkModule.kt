@@ -9,6 +9,7 @@ import ir.iraniyaragh.core.database.CatalogDao
 import ir.iraniyaragh.core.model.AuthRepository
 import ir.iraniyaragh.core.model.BlogRepository
 import ir.iraniyaragh.core.model.CartRepository
+import ir.iraniyaragh.core.model.CartReorderRepository
 import ir.iraniyaragh.core.model.CatalogRepository
 import ir.iraniyaragh.core.model.CheckoutRepository
 import ir.iraniyaragh.core.model.CreditRepository
@@ -246,6 +247,10 @@ object NetworkModule {
     @Provides
     @Singleton
     fun cartRepository(impl: CartRepositoryImpl): CartRepository = impl
+
+    @Provides
+    @Singleton
+    fun cartReorderRepository(impl: CartRepositoryImpl): CartReorderRepository = impl
 
     @Provides
     @Singleton

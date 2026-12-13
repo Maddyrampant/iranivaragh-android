@@ -84,6 +84,13 @@ interface CartApi {
         @Header("Idempotency-Key") idempotencyKey: String,
     ): Response<ApiEnvelope<CartDataDto>>
 
+    @POST("cart/reorder/{orderId}")
+    @Headers("Cache-Control: no-store", "Pragma: no-cache")
+    suspend fun reorder(
+        @Path("orderId") orderId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+    ): Response<ApiEnvelope<CartDataDto>>
+
     @PUT("cart/coupon")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun applyCoupon(@Body body: CouponRequestDto): Response<ApiEnvelope<CartDataDto>>
