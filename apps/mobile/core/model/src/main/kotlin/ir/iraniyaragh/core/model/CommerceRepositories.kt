@@ -1,6 +1,7 @@
 package ir.iraniyaragh.core.model
 
 import ir.iraniyaragh.core.common.AppResult
+import kotlinx.coroutines.flow.StateFlow
 
 enum class IdempotencyOperationState { PENDING, SUCCEEDED, FAILED }
 
@@ -40,6 +41,8 @@ interface PaymentHandoffLauncher {
 }
 
 interface CartRepository {
+    val cart: StateFlow<CartView?>
+
     suspend fun get(): AppResult<CartView>
     suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome>
     suspend fun set(variantId: String, quantity: Int): AppResult<CartOutcome>
@@ -50,6 +53,7 @@ interface CartRepository {
 }
 
 interface CheckoutRepository {
+    suspend fun destinations(): AppResult<DeliveryGeography>
     suspend fun preview(address: CheckoutAddress): AppResult<CheckoutPreview>
     suspend fun create(address: CheckoutAddress, shippingQuoteId: String): AppResult<CheckoutOutcome>
 }

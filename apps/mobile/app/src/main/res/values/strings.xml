@@ -9,6 +9,7 @@
     <string name="nav_categories">دسته\u200cبندی</string>
     <string name="nav_search">جستجو</string>
     <string name="nav_cart">سبد خرید</string>
+    <string name="nav_cart_count">سبد خرید، %1$s کالا</string>
     <string name="nav_account">حساب من</string>
     <string name="nav_orders">سفارش\u200cها</string>
     <string name="nav_services">خدمات حساب</string>
@@ -21,4 +22,27 @@
     <string name="legal_privacy">حریم خصوصی</string>
     <string name="legal_terms">قوانین فروش</string>
     <string name="legal_disclosure">اطلاعات فروشنده</string>
+    <string name="theme_settings_title">ظاهر برنامه</string>
+    <string name="theme_settings_system">همگام با سیستم</string>
+    <string name="theme_settings_light">روشن</string>
+    <string name="theme_settings_dark">تاریک</string>
+    <string name="theme_settings_done">انجام شد</string>
+    <string name="compare_title">مقایسه محصولات</string>
+    <string name="compare_count">مقایسه (%1$s)</string>
+    <string name="compare_clear">پاک کردن</string>
+    <string name="compare_remove">حذف</string>
+    <string name="compare_limit">حداکثر ۴ محصول را می‌توان مقایسه کرد.</string>
+    <string name="compare_storage_error">انتخاب‌های مقایسه ذخیره نشدند.</string>
+    <string name="compare_minimum">برای مقایسه دست‌کم دو محصول انتخاب کن.</string>
+    <string name="compare_differences_only">فقط تفاوت‌ها</string>
+    <string name="compare_technical_specs">مشخصات فنی</string>
+    <string name="compare_no_specs">مشخصات قابل نمایش پیدا نشد.</string>
+    <string name="compare_missing">ثبت نشده</string>
+    <string name="compare_not_comparable">قابل مقایسه نیست</string>
+    <string name="compare_open_product">دیدن محصول</string>
+    <string name="compare_items_unavailable">برخی محصولات از فروشگاه دریافت نشدند.</string>
+    <string name="compare_retry">تلاش دوباره</string>
+    <string name="native_account_title">حساب کاربری</string>
+    <string name="native_account_unavailable">ورود مستقیم در اپ هنوز فعال نیست. می‌توانی بدون ورود در اپ محصولات را ببینی یا حساب کاربری را در وب باز کنی.</string>
+    <string name="native_account_web">حساب کاربری در سایت</string>
 </resources>

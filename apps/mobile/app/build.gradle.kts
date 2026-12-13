@@ -8,12 +8,14 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val productionApiBaseUrl = "https://iraniyaragh.com/api/v1/"
 val apiBaseUrl: String = (providers.gradleProperty("apiBaseUrl").orNull
-    ?: "https://iraniyaragh.com/api/v1/").trim().let {
+    ?: productionApiBaseUrl).trim().let {
     if (!it.endsWith("/")) "$it/" else it
 }
 
 val allowedApiHosts = setOf("iraniyaragh.com", "www.iraniyaragh.com")
+val allowedLocalApiHosts = setOf("localhost", "127.0.0.1", "10.0.2.2")
 
 fun releaseSecret(name: String): String? = providers.gradleProperty(name).orNull ?: System.getenv(name)
 
@@ -55,13 +57,15 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "API_BASE_URL", "\"$productionApiBaseUrl\"")
+        buildConfigField("boolean", "NATIVE_CUSTOMER_AUTH", "false")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         }
         release {
             isMinifyEnabled = true
@@ -86,10 +90,12 @@ android {
 tasks.register("verifyApiBaseUrl") {
     doLast {
         val uri = URI(apiBaseUrl)
-        check(uri.scheme == "https") { "API base URL must use https" }
-        check(uri.host?.lowercase() in allowedApiHosts) { "API host is not allowlisted" }
+        val host = uri.host?.lowercase()
+        val isLocal = host in allowedLocalApiHosts
+        check(uri.scheme == "https" || isLocal && uri.scheme == "http") { "API base URL must use https (http allowed only for local dev hosts)" }
+        check(host in allowedApiHosts || isLocal) { "API host is not allowlisted: $host" }
         check(uri.userInfo == null) { "API base URL must not contain credentials" }
-        check(uri.port == -1) { "API base URL must use the default TLS port" }
+        if (!isLocal) check(uri.port == -1) { "Production API base URL must use the default TLS port" }
         check(uri.path.trimEnd('/') == "/api/v1") { "API base URL path must be /api/v1" }
         check(uri.query == null && uri.fragment == null) { "API base URL must not contain query or fragment" }
     }

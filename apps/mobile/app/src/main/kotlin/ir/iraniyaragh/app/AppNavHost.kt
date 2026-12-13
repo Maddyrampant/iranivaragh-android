@@ -16,17 +16,36 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.rememberCoroutineScope
+import ir.iraniyaragh.core.ui.CompareActions
+import ir.iraniyaragh.core.ui.LocalCompareActions
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,12 +56,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import ir.iraniyaragh.core.common.Persian
 import ir.iraniyaragh.core.designsystem.BrandMark
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.feature.account.AccountServicesRoute
@@ -53,6 +76,7 @@ import ir.iraniyaragh.feature.account.NotificationsRoute
 import ir.iraniyaragh.feature.auth.AuthRoute
 import ir.iraniyaragh.feature.auth.SessionStatusViewModel
 import ir.iraniyaragh.feature.auth.SessionsRoute
+import ir.iraniyaragh.feature.cart.CartBadgeViewModel
 import ir.iraniyaragh.feature.cart.CartRoute
 import ir.iraniyaragh.feature.content.AboutRoute
 import ir.iraniyaragh.feature.content.BlogDetailRoute
@@ -101,6 +125,9 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object Checkout : AppRoute
+
+    @Serializable
+    data object Compare : AppRoute
 
     @Serializable
     data object Orders : AppRoute
@@ -195,10 +222,12 @@ private val rootDestinations = listOf(
 private fun AppTopBar(
     currentRoute: AppRoute?,
     canNavigateBack: Boolean,
+    cartItemCount: Int,
     onBack: () -> Unit,
     onSearch: () -> Unit,
     onCart: () -> Unit,
     onNavigate: (AppRoute) -> Unit,
+    onThemeSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val scale = designScale()
@@ -216,6 +245,7 @@ private fun AppTopBar(
         add(TopBarMenuItem(R.string.nav_about) { onNavigate(AppRoute.About) })
         add(TopBarMenuItem(R.string.nav_contact) { onNavigate(AppRoute.Contact) })
         add(TopBarMenuItem(R.string.nav_help) { onNavigate(AppRoute.Help) })
+        add(TopBarMenuItem(R.string.theme_settings_title, onThemeSettings))
         add(TopBarMenuItem(R.string.legal_privacy) { onNavigate(AppRoute.Privacy) })
         add(TopBarMenuItem(R.string.legal_terms) { onNavigate(AppRoute.Terms) })
         add(TopBarMenuItem(R.string.legal_disclosure) { openVerifiedLink(context, LegalLinks.DISCLOSURE_URL) })
@@ -251,8 +281,28 @@ private fun AppTopBar(
                 }
             }
             if (showCart) {
-                IconButton(onClick = onCart) {
-                    Icon(Icons.Filled.ShoppingCart, contentDescription = stringResource(R.string.nav_cart))
+                val cartLabel = stringResource(
+                    R.string.nav_cart_count,
+                    Persian.toPersianDigits(cartItemCount.toString()),
+                )
+                val badgeText = Persian.toPersianDigits(
+                    if (cartItemCount > 99) "99+" else cartItemCount.toString(),
+                )
+                IconButton(
+                    onClick = onCart,
+                    modifier = Modifier.semantics { contentDescription = cartLabel },
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (cartItemCount > 0) {
+                                Badge(modifier = Modifier.clearAndSetSemantics {}) {
+                                    Text(badgeText)
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(Icons.Filled.ShoppingCart, contentDescription = null)
+                    }
                 }
             }
             Box {
@@ -276,9 +326,58 @@ private fun AppTopBar(
 }
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(
+    themePreference: ThemePreference = ThemePreference.SYSTEM,
+    onThemePreferenceChange: (ThemePreference) -> Unit = {},
+) {
+    var showThemeSettings by remember { mutableStateOf(false) }
+    if (showThemeSettings) {
+        AlertDialog(
+            onDismissRequest = { showThemeSettings = false },
+            title = { Text(stringResource(R.string.theme_settings_title)) },
+            text = {
+                androidx.compose.foundation.layout.Column(Modifier.selectableGroup()) {
+                    ThemePreference.entries.forEach { preference ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                                selected = themePreference == preference,
+                                onClick = { onThemePreferenceChange(preference) },
+                                role = Role.RadioButton,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = themePreference == preference, onClick = null)
+                            Text(stringResource(preference.labelRes))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeSettings = false }) {
+                    Text(stringResource(R.string.theme_settings_done))
+                }
+            },
+        )
+    }
     val context = LocalContext.current
+    val cartBadge: CartBadgeViewModel = hiltViewModel()
+    val cartItemCount by cartBadge.itemCount.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(AppRoute.Home)
+    val comparison: ComparisonViewModel = hiltViewModel()
+    val comparisonState by comparison.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val limitMessage = stringResource(R.string.compare_limit)
+    val storageMessage = stringResource(R.string.compare_storage_error)
+    val compareActions = CompareActions(comparisonState.slugs.toSet()) { product ->
+        scope.launch {
+            when (comparison.toggle(product.slug)) {
+                CompareChange.APPLIED -> Unit
+                CompareChange.LIMIT -> snackbar.showSnackbar(limitMessage)
+                CompareChange.ERROR -> snackbar.showSnackbar(storageMessage)
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         PaymentReturnHandler.returns.collect { orderId ->
@@ -293,21 +392,41 @@ fun AppNavHost() {
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             AppTopBar(
                 currentRoute = currentRoute,
                 canNavigateBack = backStack.size > 1,
+                cartItemCount = cartItemCount,
                 onBack = { backStack.removeLastOrNull() },
                 onSearch = { navigate(AppRoute.Search) },
                 onCart = { navigate(AppRoute.Cart) },
                 onNavigate = navigate,
+                onThemeSettings = { showThemeSettings = true },
             )
         },
         bottomBar = {
-            NavigationBar {
+            androidx.compose.foundation.layout.Column {
+                if (comparisonState.slugs.isNotEmpty() && currentRoute != AppRoute.Checkout &&
+                    currentRoute !is AppRoute.PaymentResult && currentRoute != AppRoute.Compare
+                ) {
+                    ComparisonTray(
+                        state = comparisonState,
+                        onOpen = { navigate(AppRoute.Compare) },
+                        onClear = { scope.launch { if (!comparison.clearSelection()) snackbar.showSnackbar(storageMessage) } },
+                    )
+                }
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 rootDestinations.forEach { destination ->
                     NavigationBarItem(
                         selected = selectedRoot == destination.route,
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                         onClick = {
                             if (selectedRoot != destination.route) {
                                 backStack.clear()
@@ -321,8 +440,10 @@ fun AppNavHost() {
                     )
                 }
             }
+            }
         },
     ) { padding ->
+        CompositionLocalProvider(LocalCompareActions provides compareActions) {
         NavDisplay(
             backStack = backStack,
             onBack = { backStack.removeLastOrNull() },
@@ -413,7 +534,17 @@ fun AppNavHost() {
                 entry<AppRoute.Account> {
                     val sessionStatus: SessionStatusViewModel = hiltViewModel()
                     val identity by sessionStatus.sessionState.collectAsStateWithLifecycle()
-                    if (identity == null) {
+                    if (identity == null && !BuildConfig.NATIVE_CUSTOMER_AUTH) {
+                        androidx.compose.foundation.layout.Column(
+                            Modifier.padding(padding).padding(16.dp),
+                        ) {
+                            Text(stringResource(R.string.native_account_title), style = MaterialTheme.typography.headlineSmall)
+                            Text(stringResource(R.string.native_account_unavailable), Modifier.padding(vertical = 12.dp))
+                            TextButton(onClick = { openVerifiedLink(context, LegalLinks.ACCOUNT_URL) }) {
+                                Text(stringResource(R.string.native_account_web))
+                            }
+                        }
+                    } else if (identity == null) {
                         AuthRoute(
                             onAuthenticated = {
                                 backStack.clear()
@@ -434,10 +565,20 @@ fun AppNavHost() {
                         )
                     }
                 }
+                entry<AppRoute.Compare> {
+                    ComparisonScreen(
+                        state = comparisonState,
+                        onProduct = { slug -> navigate(AppRoute.Product(slug)) },
+                        onRemove = { slug -> scope.launch { if (!comparison.remove(slug)) snackbar.showSnackbar(storageMessage) } },
+                        onRetry = comparison::reload,
+                        modifier = Modifier.padding(padding),
+                    )
+                }
                 entry<AppRoute.Product> { route ->
                     ProductRoute(
                         idOrSlug = route.slug,
                         requestedVariantId = route.variantId,
+                        onComplementClick = { slug -> if (slug != route.slug) navigate(AppRoute.Product(slug)) },
                         onReviewsClick = { slug -> backStack.add(AppRoute.Reviews(slug)) },
                         onCartClick = { backStack.add(AppRoute.Cart) },
                         modifier = Modifier.padding(padding),
@@ -556,5 +697,6 @@ fun AppNavHost() {
                 }
             },
         )
+        }
     }
 }

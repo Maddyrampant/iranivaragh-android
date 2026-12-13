@@ -28,8 +28,12 @@
     <string name="invoices_empty">فاکتوری یافت نشد</string>
     <string name="invoices_detail">جزئیات فاکتور</string>
     <string name="invoices_open">مشاهده فاکتور</string>
-    <string name="invoices_request_pdf">درخواست PDF</string>
+    <string name="invoices_request_pdf">دریافت فایل فاکتور (PDF)</string>
     <string name="invoices_pdf_status">وضعیت PDF: %1$s</string>
+    <string name="invoices_pdf_preparing">در حال آماده‌سازی فایل فاکتور…</string>
+    <string name="invoices_pdf_not_ready">فایل فاکتور هنوز آماده نشده است؛ کمی بعد دوباره تلاش کنید.</string>
+    <string name="invoices_pdf_ready">فایل فاکتور آماده شد.</string>
+    <string name="invoices_open_pdf">باز کردن فایل فاکتور</string>
     <string name="invoices_back">بازگشت</string>
     <string name="support_title">پشتیبانی و تنظیمات</string>
     <string name="support_contacts">راه‌های ارتباطی</string>

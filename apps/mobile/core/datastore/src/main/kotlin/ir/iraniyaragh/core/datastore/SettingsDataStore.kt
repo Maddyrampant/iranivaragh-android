@@ -27,6 +27,44 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
     private val notificationsKey = booleanPreferencesKey("notifications_enabled")
     private val searchHistoryKey = stringPreferencesKey("search_history")
     private val guestWishlistKey = stringPreferencesKey("guest_wishlist_slugs")
+    private val comparisonKey = stringPreferencesKey("product_comparison_slugs")
+
+    val comparisonSlugs: Flow<List<String>> = context.appDataStore.data.map { preferences ->
+        comparisonSelection(preferences[comparisonKey])
+    }
+
+    suspend fun toggleComparison(slug: String): Boolean {
+        if (!validComparisonSlug(slug)) return false
+        var accepted = false
+        context.appDataStore.edit { preferences ->
+            val current = comparisonSelection(preferences[comparisonKey])
+            val next = when {
+                slug in current -> current - slug
+                current.size < 4 -> current + slug
+                else -> return@edit
+            }
+            accepted = true
+            preferences[comparisonKey] = next.joinToString("\n")
+        }
+        return accepted
+    }
+
+    suspend fun removeComparison(slug: String) {
+        context.appDataStore.edit { preferences ->
+            preferences[comparisonKey] = (comparisonSelection(preferences[comparisonKey]) - slug).joinToString("\n")
+        }
+    }
+
+    suspend fun clearComparison() {
+        context.appDataStore.edit { it.remove(comparisonKey) }
+    }
+
+    private fun comparisonSelection(raw: String?): List<String> =
+        raw.orEmpty().lineSequence().filter(::validComparisonSlug).distinct().take(4).toList()
+
+    private fun validComparisonSlug(slug: String): Boolean =
+        slug.length in 1..250 && slug.matches(Regex("[\\p{L}\\p{N}]+(?:-[\\p{L}\\p{N}]+)*"))
+
 
     val settings: Flow<AppSettings> = context.appDataStore.data.map { preferences ->
         AppSettings(

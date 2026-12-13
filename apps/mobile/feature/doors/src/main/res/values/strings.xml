@@ -46,6 +46,14 @@
     <string name="doors_message_field">پیام به مجموعه</string>
     <string name="doors_send_message">ارسال پیام</string>
     <string name="doors_message_required">پیام را وارد کنید.</string>
+    <string name="doors_attachments">پیوست‌ها</string>
+    <string name="doors_attachment_pick">افزودن پیوست</string>
+    <string name="doors_attachment_uploading">در حال بارگذاری پیوست…</string>
+    <string name="doors_attachment_uploaded">پیوست بارگذاری شد.</string>
+    <string name="doors_attachment_open">دانلود/نمایش</string>
+    <string name="doors_attachment_open_failed">فایل پیوست قابل باز کردن نیست.</string>
+    <string name="doors_attachment_empty">پیوستی ثبت نشده است.</string>
+    <string name="doors_attachment_meta">%1$s • %2$s بایت</string>
     <string name="doors_payment_notice">به درگاه پرداخت هدایت می‌شویم؛ پرداخت تنها پس از تأیید سرور معتبر است.</string>
     <string name="doors_payment_open_failed">آدرس پرداخت قابل باز کردن نیست.</string>
     <string name="doors_ok">تأیید</string>

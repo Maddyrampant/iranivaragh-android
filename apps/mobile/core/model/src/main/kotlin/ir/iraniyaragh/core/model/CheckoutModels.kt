@@ -9,7 +9,13 @@ data class CheckoutAddress(
     val postalCode: String,
     val recipient: String,
     val mobile: String,
+    val destination: DeliveryDestination? = null,
 )
+
+data class DeliveryDestination(val version: Int, val provinceId: String, val cityId: String)
+data class DeliveryCity(val id: String, val name: String, val county: String?)
+data class DeliveryProvince(val id: String, val code: String, val name: String, val cities: List<DeliveryCity>)
+data class DeliveryGeography(val version: Int, val provinces: List<DeliveryProvince>)
 
 data class ShippingQuote(
     val quoteId: String,
@@ -21,6 +27,7 @@ data class ShippingQuote(
     val pricePolicyRevision: String,
     val cartVersion: Int,
     val expiresAt: String,
+    val shippingDiscount: Money? = null,
 )
 
 data class CheckoutPreview(

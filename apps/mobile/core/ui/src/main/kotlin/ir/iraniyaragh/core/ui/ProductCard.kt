@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
@@ -39,6 +40,8 @@ import ir.iraniyaragh.core.model.StockStatus
 @Composable
 fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scale = designScale()
+    val start = product.startingPrice?.amount
+    val validPreviousPrice = product.previousPrice?.amount?.takeIf { start != null && it > start }
     Card(
         modifier = modifier.clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -51,10 +54,11 @@ fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier
                     url = ImageUrls.preferred(product.image?.sources),
                     contentDescription = product.image?.alt?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.product_image_content_description),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (product.previousPrice != null) {
+                CompareAction(product, Modifier.align(Alignment.TopEnd))
+                if (validPreviousPrice != null) {
                     Box(
                         modifier = Modifier
                             .padding(scale.spaceXs)
@@ -79,13 +83,14 @@ fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier
                     overflow = TextOverflow.Ellipsis,
                 )
                 product.startingPrice?.amount?.let {
+                    Text(stringResource(R.string.product_card_starting_price), style = MaterialTheme.typography.labelSmall)
                     PriceText(
                         amount = it,
                         modifier = Modifier.padding(top = scale.spaceXs),
                         emphasized = true,
                     )
                 }
-                product.previousPrice?.amount?.let { previous ->
+                validPreviousPrice?.let { previous ->
                     Text(
                         text = MoneyFormatter.toman(
                             previous,
@@ -121,10 +126,10 @@ fun StockBadge(status: StockStatus, modifier: Modifier = Modifier) {
         StockStatus.OUT_OF_STOCK -> MaterialTheme.colorScheme.error
         StockStatus.UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant
     }
-    val content = if (status == StockStatus.UNKNOWN) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        Color.White
+    val content = when (status) {
+        StockStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+        StockStatus.OUT_OF_STOCK -> MaterialTheme.colorScheme.onError
+        else -> if (container.luminance() > .40f) MaterialTheme.colorScheme.background else Color.White
     }
     Box(
         modifier = modifier

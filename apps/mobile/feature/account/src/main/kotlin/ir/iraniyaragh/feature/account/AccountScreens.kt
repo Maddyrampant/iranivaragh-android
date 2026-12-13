@@ -103,9 +103,27 @@ fun InvoiceDetailRoute(
 ) {
     val viewModel: InvoicesViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val chooserTitle = stringResource(R.string.invoices_open_pdf)
     LaunchedEffect(invoiceId) {
         viewModel.loadDetail(invoiceId)
         viewModel.refreshPdf(invoiceId)
+    }
+    LaunchedEffect(state.pdfArtifact?.sha256, state.pdfArtifact?.documentId) {
+        val artifact = state.pdfArtifact ?: return@LaunchedEffect
+        val dir = java.io.File(context.cacheDir, "invoice-pdfs").apply { mkdirs() }
+        val file = java.io.File(dir, artifact.fileName)
+        file.writeBytes(artifact.bytes)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val viewIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = android.content.Intent.createChooser(viewIntent, chooserTitle).apply {
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { context.startActivity(chooser) }
+        viewModel.consumePdfArtifact()
     }
     InvoiceDetailScreen(
         state = state,
@@ -113,7 +131,7 @@ fun InvoiceDetailRoute(
             viewModel.loadDetail(invoiceId)
             viewModel.refreshPdf(invoiceId)
         },
-        onRequestPdf = { viewModel.requestPdf(invoiceId) },
+        onRequestPdf = { viewModel.requestAndDownloadPdf(invoiceId, state.detail?.number ?: invoiceId) },
         onRefreshPdf = { viewModel.refreshPdf(invoiceId) },
         onBack = onBack,
         modifier = modifier,
@@ -421,6 +439,8 @@ fun InvoiceDetailScreen(
             amount(detail.total)?.let { PriceText(amount = it, emphasized = true) }
         }
         state.pdf?.let { Text(stringResource(R.string.invoices_pdf_status, Persian.toPersianDigits(it.status))) }
+        state.pdfMessage?.let { Text(stringResource(it)) }
+
         Row(horizontalArrangement = Arrangement.spacedBy(scale.spaceSm)) {
             OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.invoices_back))
@@ -428,14 +448,14 @@ fun InvoiceDetailScreen(
             OutlinedButton(
                 onClick = onRefreshPdf,
                 modifier = Modifier.weight(1f),
-                enabled = !state.isActing,
+                enabled = !state.isActing && !state.isDownloadingPdf,
             ) {
                 Text(stringResource(ir.iraniyaragh.core.designsystem.R.string.action_retry))
             }
             Button(
                 onClick = onRequestPdf,
                 modifier = Modifier.weight(1f),
-                enabled = !state.isActing,
+                enabled = !state.isActing && !state.isDownloadingPdf,
             ) {
                 Text(stringResource(R.string.invoices_request_pdf))
             }

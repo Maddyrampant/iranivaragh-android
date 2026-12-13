@@ -40,13 +40,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -88,6 +88,7 @@ import kotlin.text.RegexOption
 fun ProductRoute(
     idOrSlug: String,
     requestedVariantId: String? = null,
+    onComplementClick: (String) -> Unit = {},
     onReviewsClick: (String) -> Unit = {},
     onCartClick: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -108,6 +109,7 @@ fun ProductRoute(
         onDismissCartNotice = viewModel::dismissCartNotice,
         onDismissCartError = viewModel::dismissCartError,
         onDismissWishlistError = viewModel::dismissWishlistError,
+        onComplementClick = onComplementClick,
         modifier = modifier,
     )
 }
@@ -126,6 +128,7 @@ fun ProductScreen(
     onDismissCartNotice: () -> Unit = {},
     onDismissCartError: () -> Unit = {},
     onDismissWishlistError: () -> Unit = {},
+    onComplementClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val detail = state.detail
@@ -144,6 +147,7 @@ fun ProductScreen(
             onDismissCartNotice = onDismissCartNotice,
             onDismissCartError = onDismissCartError,
             onDismissWishlistError = onDismissWishlistError,
+            onComplementClick = onComplementClick,
             modifier = modifier,
         )
 
@@ -176,6 +180,7 @@ private fun ProductContent(
     onDismissCartNotice: () -> Unit,
     onDismissCartError: () -> Unit,
     onDismissWishlistError: () -> Unit,
+    onComplementClick: (String) -> Unit,
     modifier: Modifier,
 ) {
     val scale = designScale()
@@ -242,7 +247,12 @@ private fun ProductContent(
             onRemoveFromCart = onRemoveFromCart,
             onCartClick = onCartClick,
         )
+        ir.iraniyaragh.core.ui.CompareAction(detail.product)
+        state.selectedVariant?.takeIf { state.canAddToCart && !state.showingCachedContent }?.let { selected ->
+            PublicEstimatePanel(selected.id, state.quantity, onQuantityChange.takeIf { state.cartLine == null })
+        }
         SelectedVariantSpecs(state.selectedVariant)
+        if (!state.showingCachedContent) ProductComplementsPanel(detail.product, onComplementClick)
         detail.description?.let { description ->
             Column {
                 SectionHeader(title = stringResource(R.string.product_description))
@@ -286,7 +296,7 @@ private fun ReviewSummaryRow(
             Icon(
                 imageVector = if (index < rounded) Icons.Filled.Star else Icons.Outlined.StarBorder,
                 contentDescription = null,
-                tint = if (index < rounded) Color(0xFFF59E0B) else MaterialTheme.colorScheme.outline,
+                tint = if (index < rounded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -366,7 +376,8 @@ private fun ProductPurchaseSection(
     val selected = state.selectedVariant
     val line = state.cartLine
     val price = selected?.salePrice ?: detail.product.startingPrice
-    val previousPrice = detail.product.previousPrice
+    // The catalog summary previous price is not a price for an arbitrary SKU.
+    val previousPrice = detail.product.previousPrice.takeIf { activeVariants.size <= 1 }
     val discount = price?.let { discountPercent(it, previousPrice) }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -379,7 +390,10 @@ private fun ProductPurchaseSection(
         ) {
             SectionHeader(title = stringResource(R.string.product_purchase))
             Text(
-                text = stringResource(R.string.product_price_each),
+                text = stringResource(
+                    if (activeVariants.size > 1 && selected == null) R.string.product_starting_price
+                    else R.string.product_price_display,
+                ),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -666,42 +680,40 @@ private fun ProductHero(
 ) {
     val scale = designScale()
     val selectedImage = images.getOrNull(selectedIndex)
+    var galleryOpen by remember(images) { mutableStateOf(false) }
+    if (galleryOpen && images.isNotEmpty()) {
+        FullScreenProductGallery(images, selectedIndex, onSelect) { galleryOpen = false }
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(scale.heroHeight)
             .clip(RoundedCornerShape(scale.radiusLg))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = selectedImage != null, onClickLabel = stringResource(R.string.product_gallery_open)) {
+                galleryOpen = true
+            },
     ) {
         RemoteImage(
             url = ImageUrls.preferred(selectedImage?.sources),
             contentDescription = selectedImage?.alt?.takeIf { it.isNotBlank() }
                 ?: stringResource(ir.iraniyaragh.core.ui.R.string.product_image_content_description),
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
-                    ),
-                ),
         )
     }
     if (images.size > 1) {
         Column {
             SectionHeader(
                 title = stringResource(R.string.product_gallery),
-                subtitle = stringResource(R.string.product_gallery_count, selectedIndex + 1, images.size),
+                subtitle = galleryCountLabel(selectedIndex + 1, images.size),
             )
             CarouselRow(
                 items = images.mapIndexed { index, image -> index to image },
                 key = { it.first },
             ) { (index, image) ->
                 val isSelected = index == selectedIndex
-                val label = stringResource(R.string.product_gallery_count, index + 1, images.size)
+                val label = galleryCountLabel(index + 1, images.size)
                 Box(
                     modifier = Modifier
                         .width(scale.cardWidth / 2)
@@ -722,7 +734,7 @@ private fun ProductHero(
                         url = ImageUrls.preferred(image.sources),
                         contentDescription = image.alt.takeIf { it.isNotBlank() }
                             ?: stringResource(ir.iraniyaragh.core.ui.R.string.product_image_content_description),
-                        contentScale = ContentScale.Crop,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

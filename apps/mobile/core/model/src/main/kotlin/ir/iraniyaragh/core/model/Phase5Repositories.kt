@@ -19,6 +19,7 @@ interface InvoiceRepository {
     suspend fun detail(id: String): AppResult<InvoiceDetail>
     suspend fun requestPdf(id: String): AppResult<InvoicePdfView>
     suspend fun pdfStatus(id: String): AppResult<InvoicePdfView>
+    suspend fun downloadPdf(id: String, fallbackNumber: String): AppResult<InvoicePdfArtifact>
 }
 
 interface BlogRepository {
@@ -50,5 +51,7 @@ interface DoorRepository {
     suspend fun accept(id: String, expectedVersion: Int): AppResult<DoorOrderDetail>
     suspend fun cancel(id: String, expectedVersion: Int, reason: String): AppResult<DoorOrderDetail>
     suspend fun message(id: String, message: String): AppResult<DoorOrderDetail>
+    suspend fun uploadAttachment(id: String, fileName: String, mime: String, bytes: ByteArray): AppResult<DoorAttachment>
+    suspend fun downloadAttachment(id: String, fileId: String, fallbackName: String): AppResult<DoorAttachmentDownload>
     suspend fun initiatePayment(id: String): AppResult<PaymentInitiation>
 }

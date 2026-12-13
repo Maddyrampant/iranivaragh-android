@@ -100,6 +100,10 @@ interface CartApi {
 }
 
 interface CheckoutApi {
+    @GET("checkout/destinations")
+    @Headers("Cache-Control: no-cache")
+    suspend fun destinations(): Response<ApiEnvelope<ir.iraniyaragh.core.network.dto.DeliveryGeographyDto>>
+
     @POST("checkout/preview")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun preview(@Body body: CheckoutPreviewRequestDto): Response<ApiEnvelope<CheckoutPreviewDataDto>>

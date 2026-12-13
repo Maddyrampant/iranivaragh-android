@@ -20,6 +20,8 @@ import ir.iraniyaragh.core.model.NotificationRepository
 import ir.iraniyaragh.core.model.OrderRepository
 import ir.iraniyaragh.core.model.PaymentHandoffLauncher
 import ir.iraniyaragh.core.model.PaymentRepository
+import ir.iraniyaragh.core.model.PublicCommerceEstimateRepository
+import ir.iraniyaragh.core.model.ProductComplementsRepository
 import ir.iraniyaragh.core.model.PendingOperationReconciler
 import ir.iraniyaragh.core.model.ReconciliationScheduler
 import ir.iraniyaragh.core.model.ReviewRepository
@@ -180,6 +182,24 @@ object NetworkModule {
     @Provides
     @Singleton
     fun cartApi(retrofit: Retrofit): CartApi = retrofit.create(CartApi::class.java)
+
+    @Provides
+    @Singleton
+    fun publicEstimateApi(@Named("public") retrofit: Retrofit): PublicCommerceEstimateApi =
+        retrofit.create(PublicCommerceEstimateApi::class.java)
+
+    @Provides
+    @Singleton
+    fun publicEstimateRepository(impl: PublicCommerceEstimateRepositoryImpl): PublicCommerceEstimateRepository = impl
+
+    @Provides
+    @Singleton
+    fun productComplementsApi(@Named("public") retrofit: Retrofit): ProductComplementsApi =
+        retrofit.create(ProductComplementsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun productComplementsRepository(impl: ProductComplementsRepositoryImpl): ProductComplementsRepository = impl
 
     @Provides
     @Singleton

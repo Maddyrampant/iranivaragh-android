@@ -12,6 +12,9 @@ import ir.iraniyaragh.core.network.dto.CartDataDto
 import ir.iraniyaragh.core.network.dto.CartMergeDataDto
 import ir.iraniyaragh.core.network.dto.CartMutationRequestDto
 import ir.iraniyaragh.core.network.dto.CouponRequestDto
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import retrofit2.Response
 import javax.inject.Inject
@@ -24,6 +27,9 @@ class CartRepositoryImpl @Inject constructor(
     private val cookies: GuestCartCookieJar,
     private val idempotency: IdempotencyRunner,
 ) : CartRepository {
+    private val _cart = MutableStateFlow<CartView?>(null)
+    override val cart: StateFlow<CartView?> = _cart.asStateFlow()
+
     override suspend fun get(): AppResult<CartView> = currentCart()
 
     override suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome> {
@@ -129,12 +135,25 @@ class CartRepositoryImpl @Inject constructor(
     private suspend fun executeCart(
         call: suspend () -> Response<ApiEnvelope<CartDataDto>>,
     ): AppResult<CartView> = executeEnvelope(json, call) { it.cart.toDomainOrNull() }
+        .also { result ->
+            if (result is AppResult.Success) _cart.value = result.data
+        }
 
     private suspend fun executeMerge(
         call: suspend () -> Response<ApiEnvelope<CartMergeDataDto>>,
     ): AppResult<CartOutcome> = executeEnvelope(json, call) { data ->
         data.cart.toDomainOrNull()?.let { cart ->
             CartOutcome.Updated(cart, data.warnings.map { it.toDomain() })
+        }
+    }.also { result ->
+        if (result is AppResult.Success) publishCart(result.data)
+    }
+
+    private fun publishCart(outcome: CartOutcome) {
+        when (outcome) {
+            is CartOutcome.Updated -> _cart.value = outcome.cart
+            is CartOutcome.QuoteChanged -> _cart.value = outcome.cart
+            is CartOutcome.StockConflict -> outcome.cart?.let { _cart.value = it }
         }
     }
 

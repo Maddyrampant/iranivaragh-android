@@ -32,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -476,7 +477,7 @@ class ProductViewModelTest {
         }
     }
 
-    private class FakeCartRepository(var cart: CartView = CartView(
+    private class FakeCartRepository(var currentCart: CartView = CartView(
         id = null,
         version = 1,
         lines = emptyList(),
@@ -491,18 +492,21 @@ class ProductViewModelTest {
         promotion = null,
         updatedAt = null,
     )) : CartRepository {
+        private val cartState = MutableStateFlow(currentCart)
+        override val cart: StateFlow<CartView?> = cartState.asStateFlow()
         var overrideResult: AppResult<CartOutcome>? = null
         var addCalls = 0
         var lastAdd: Pair<String, Int>? = null
 
-        override suspend fun get(): AppResult<CartView> = AppResult.Success(cart)
+        override suspend fun get(): AppResult<CartView> = AppResult.Success(currentCart)
+            .also { cartState.value = currentCart }
 
         override suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome> {
             addCalls += 1
             lastAdd = variantId to quantity
             val override = overrideResult
             if (override != null) return override
-            val existing = cart.lines.firstOrNull { it.variantId == variantId }
+            val existing = currentCart.lines.firstOrNull { it.variantId == variantId }
             val nextQuantity = (existing?.quantity ?: 0) + quantity
             val line = CartLine(
                 variantId = variantId,
@@ -513,33 +517,36 @@ class ProductViewModelTest {
                 lineTotal = Money(BigInteger.valueOf(12_000L * nextQuantity)),
                 available = nextQuantity,
             )
-            cart = cart.copy(
-                version = cart.version + 1,
-                lines = cart.lines.filterNot { it.variantId == variantId } + line,
+            currentCart = currentCart.copy(
+                version = currentCart.version + 1,
+                lines = currentCart.lines.filterNot { it.variantId == variantId } + line,
             )
-            return AppResult.Success(CartOutcome.Updated(cart))
+            cartState.value = currentCart
+            return AppResult.Success(CartOutcome.Updated(currentCart))
         }
 
         override suspend fun set(variantId: String, quantity: Int): AppResult<CartOutcome> {
             val override = overrideResult
             if (override != null) return override
-            cart = cart.copy(
-                version = cart.version + 1,
-                lines = cart.lines.map { line ->
+            currentCart = currentCart.copy(
+                version = currentCart.version + 1,
+                lines = currentCart.lines.map { line ->
                     if (line.variantId == variantId) line.copy(quantity = quantity) else line
                 },
             )
-            return AppResult.Success(CartOutcome.Updated(cart))
+            cartState.value = currentCart
+            return AppResult.Success(CartOutcome.Updated(currentCart))
         }
 
         override suspend fun remove(variantId: String): AppResult<CartOutcome> {
             val override = overrideResult
             if (override != null) return override
-            cart = cart.copy(
-                version = cart.version + 1,
-                lines = cart.lines.filterNot { it.variantId == variantId },
+            currentCart = currentCart.copy(
+                version = currentCart.version + 1,
+                lines = currentCart.lines.filterNot { it.variantId == variantId },
             )
-            return AppResult.Success(CartOutcome.Updated(cart))
+            cartState.value = currentCart
+            return AppResult.Success(CartOutcome.Updated(currentCart))
         }
 
         override suspend fun applyCoupon(code: String): AppResult<CartOutcome> = unused()

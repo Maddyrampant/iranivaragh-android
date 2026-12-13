@@ -9,6 +9,7 @@ import ir.iraniyaragh.core.model.CreditRepository
 import ir.iraniyaragh.core.model.CreditStatementView
 import ir.iraniyaragh.core.model.CreditReturnView
 import ir.iraniyaragh.core.model.InvoiceDetail
+import ir.iraniyaragh.core.model.InvoicePdfArtifact
 import ir.iraniyaragh.core.model.InvoicePdfView
 import ir.iraniyaragh.core.model.InvoiceRepository
 import ir.iraniyaragh.core.model.InvoiceSummary
@@ -131,8 +132,11 @@ data class InvoicesUiState(
     val items: List<InvoiceSummary> = emptyList(),
     val detail: InvoiceDetail? = null,
     val pdf: InvoicePdfView? = null,
+    val pdfArtifact: InvoicePdfArtifact? = null,
     val isLoading: Boolean = false,
     val isActing: Boolean = false,
+    val isDownloadingPdf: Boolean = false,
+    val pdfMessage: Int? = null,
     val error: AppError? = null,
 )
 
@@ -169,7 +173,7 @@ class InvoicesViewModel @Inject constructor(
 
     fun requestPdf(id: String) {
         viewModelScope.launch {
-            _state.update { it.copy(isActing = true, error = null) }
+            _state.update { it.copy(isActing = true, error = null, pdfMessage = null) }
             when (val result = repository.requestPdf(id)) {
                 is AppResult.Success -> _state.update { it.copy(pdf = result.data, isActing = false) }
                 is AppResult.Failure -> _state.update { it.copy(isActing = false, error = result.error) }
@@ -179,7 +183,7 @@ class InvoicesViewModel @Inject constructor(
 
     fun refreshPdf(id: String) {
         viewModelScope.launch {
-            _state.update { it.copy(isActing = true, error = null) }
+            _state.update { it.copy(isActing = true, error = null, pdfMessage = null) }
             when (val result = repository.pdfStatus(id)) {
                 is AppResult.Success -> _state.update { it.copy(pdf = result.data, isActing = false) }
                 is AppResult.Failure -> _state.update { it.copy(isActing = false, error = result.error) }
@@ -187,10 +191,70 @@ class InvoicesViewModel @Inject constructor(
         }
     }
 
+    fun downloadPdf(id: String, fallbackNumber: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isDownloadingPdf = true, error = null, pdfMessage = null, pdfArtifact = null) }
+            when (val result = repository.downloadPdf(id, fallbackNumber)) {
+                is AppResult.Success -> _state.update {
+                    it.copy(pdfArtifact = result.data, isDownloadingPdf = false, pdfMessage = ir.iraniyaragh.feature.account.R.string.invoices_pdf_ready)
+                }
+                is AppResult.Failure -> _state.update { it.copy(isDownloadingPdf = false, error = result.error) }
+            }
+        }
+    }
+
+    fun requestAndDownloadPdf(id: String, fallbackNumber: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(isActing = true, isDownloadingPdf = true, error = null, pdfMessage = ir.iraniyaragh.feature.account.R.string.invoices_pdf_preparing, pdfArtifact = null) }
+            when (val request = repository.requestPdf(id)) {
+                is AppResult.Failure -> {
+                    _state.update { it.copy(isActing = false, isDownloadingPdf = false, error = request.error) }
+                    return@launch
+                }
+                is AppResult.Success -> _state.update { it.copy(pdf = request.data) }
+            }
+
+            var ready = _state.value.pdf?.status == "READY"
+            repeat(PDF_POLL_ATTEMPTS) {
+                if (ready) return@repeat
+                kotlinx.coroutines.delay(PDF_POLL_INTERVAL_MS)
+                when (val status = repository.pdfStatus(id)) {
+                    is AppResult.Success -> {
+                        _state.update { it.copy(pdf = status.data) }
+                        ready = status.data.status == "READY"
+                    }
+                    is AppResult.Failure -> {
+                        _state.update { it.copy(isActing = false, isDownloadingPdf = false, error = status.error) }
+                        return@launch
+                    }
+                }
+            }
+
+            if (!ready) {
+                _state.update { it.copy(isActing = false, isDownloadingPdf = false, pdfMessage = ir.iraniyaragh.feature.account.R.string.invoices_pdf_not_ready) }
+                return@launch
+            }
+
+            when (val result = repository.downloadPdf(id, fallbackNumber)) {
+                is AppResult.Success -> _state.update {
+                    it.copy(pdfArtifact = result.data, isActing = false, isDownloadingPdf = false, pdfMessage = ir.iraniyaragh.feature.account.R.string.invoices_pdf_ready)
+                }
+                is AppResult.Failure -> _state.update { it.copy(isActing = false, isDownloadingPdf = false, error = result.error) }
+            }
+        }
+    }
+
+    fun consumePdfArtifact() {
+        _state.update { it.copy(pdfArtifact = null) }
+    }
+
     fun dismissError() {
-        _state.update { it.copy(error = null) }
+        _state.update { it.copy(error = null, pdfMessage = null) }
     }
 }
+
+private const val PDF_POLL_ATTEMPTS = 45
+private const val PDF_POLL_INTERVAL_MS = 2_000L
 
 data class SupportUiState(
     val config: SupportConfig? = null,

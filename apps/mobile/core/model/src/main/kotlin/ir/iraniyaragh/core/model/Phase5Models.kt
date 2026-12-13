@@ -105,6 +105,14 @@ data class InvoicePdfView(
     val replayed: Boolean,
 )
 
+data class InvoicePdfArtifact(
+    val documentId: String,
+    val fileName: String,
+    val bytes: ByteArray,
+    val byteCount: Int,
+    val sha256: String?,
+)
+
 data class BlogImage(
     val url: String,
     val width: Int,
@@ -306,6 +314,15 @@ data class DoorAttachment(
     val filename: String,
     val mime: String,
     val bytes: Int,
+)
+
+data class DoorAttachmentDownload(
+    val orderId: String,
+    val attachmentId: String,
+    val fileName: String,
+    val mime: String,
+    val bytes: ByteArray,
+    val byteCount: Int,
 )
 
 data class DoorOrderDetail(

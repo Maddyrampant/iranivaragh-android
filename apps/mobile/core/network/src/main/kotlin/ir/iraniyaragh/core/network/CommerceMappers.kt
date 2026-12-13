@@ -9,6 +9,12 @@ import ir.iraniyaragh.core.model.CartPromotionLine
 import ir.iraniyaragh.core.model.CartQuote
 import ir.iraniyaragh.core.model.CartView
 import ir.iraniyaragh.core.model.CheckoutAddress
+import ir.iraniyaragh.core.model.DeliveryCity
+import ir.iraniyaragh.core.model.DeliveryDestination
+import ir.iraniyaragh.core.model.DeliveryGeography
+import ir.iraniyaragh.core.model.DeliveryProvince
+import ir.iraniyaragh.core.network.dto.DeliveryDestinationDto
+import ir.iraniyaragh.core.network.dto.DeliveryGeographyDto
 import ir.iraniyaragh.core.model.CheckoutOrderLine
 import ir.iraniyaragh.core.model.CheckoutPreview
 import ir.iraniyaragh.core.model.CheckoutPromotion
@@ -117,6 +123,7 @@ internal fun CheckoutAddressDto.toDomain() = CheckoutAddress(
     postalCode,
     recipient,
     mobile,
+    destination?.let { DeliveryDestination(it.version, it.provinceId, it.cityId) },
 )
 
 internal fun CheckoutAddress.toDto() = CheckoutAddressDto(
@@ -126,11 +133,27 @@ internal fun CheckoutAddress.toDto() = CheckoutAddressDto(
     postalCode,
     recipient,
     mobile,
+    destination?.let { DeliveryDestinationDto(it.version, it.provinceId, it.cityId) },
 )
+
+internal fun DeliveryGeographyDto.toDomainOrNull(): DeliveryGeography? {
+    if (version < 1 || provinces.isEmpty() || provinces.map { it.id }.toSet().size != provinces.size) return null
+    if (provinces.any { province ->
+            province.id.isBlank() || province.code.isBlank() || province.name.isBlank() ||
+                province.cities.any { it.id.isBlank() || it.name.isBlank() } ||
+                province.cities.map { it.id }.toSet().size != province.cities.size
+        }) return null
+    return DeliveryGeography(version, provinces.map { province ->
+        DeliveryProvince(province.id, province.code, province.name, province.cities.map {
+            DeliveryCity(it.id, it.name, it.county)
+        })
+    })
+}
 
 internal fun ShippingQuoteDto.toDomainOrNull(): ShippingQuote? {
     val amount = amount.toDomainOrNull() ?: return null
-    val discount = promotionDiscount?.toDomainOrNull()
+    val discount = promotionDiscount?.let { it.toDomainOrNull() ?: return null }
+    val deliveryDiscount = shippingDiscount?.let { it.toDomainOrNull() ?: return null }
     return ShippingQuote(
         quoteId,
         method,
@@ -141,6 +164,7 @@ internal fun ShippingQuoteDto.toDomainOrNull(): ShippingQuote? {
         pricePolicyRevision,
         cartVersion,
         expiresAt,
+        shippingDiscount = deliveryDiscount,
     )
 }
 

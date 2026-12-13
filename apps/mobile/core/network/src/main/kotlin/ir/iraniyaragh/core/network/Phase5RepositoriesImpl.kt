@@ -11,6 +11,9 @@ import ir.iraniyaragh.core.model.DoorRepository
 import ir.iraniyaragh.core.model.InvoiceRepository
 import ir.iraniyaragh.core.model.NotificationRepository
 import ir.iraniyaragh.core.model.PaymentInitiation
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import ir.iraniyaragh.core.model.ReviewRepository
 import ir.iraniyaragh.core.model.SupportConfig
 import ir.iraniyaragh.core.model.SupportRepository
@@ -90,7 +93,78 @@ class InvoiceRepositoryImpl(
         call = { api.pdfStatus(id) },
         transform = { it.toView() },
     )
+
+    override suspend fun downloadPdf(id: String, fallbackNumber: String): AppResult<ir.iraniyaragh.core.model.InvoicePdfArtifact> = try {
+        val response = api.downloadPdf(id)
+        if (!response.isSuccessful) {
+            AppResult.Failure(ApiErrors.from(response, json))
+        } else {
+            val body = response.body()
+            if (body == null) {
+                AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "CONTRACT_VIOLATION", message = "Unexpected response contract"))
+            } else {
+                val bytes = body.use { it.bytes() }
+                if (bytes.isEmpty()) {
+                    AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "INVOICE_PDF_EMPTY"))
+                } else {
+                    val serverSha256 = response.headers()["X-Content-SHA256"]?.lowercase()
+                    val computedSha256 = sha256Hex(bytes)
+                    if (serverSha256 != null && serverSha256 != computedSha256) {
+                        AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "INVOICE_PDF_DIGEST_MISMATCH"))
+                    } else {
+                        val disposition = response.headers()["Content-Disposition"].orEmpty()
+                        val rawName = CONTENT_DISPOSITION_FILENAME.find(disposition)?.groupValues?.getOrNull(1)
+                        val safeNumber = fallbackNumber.filter { it.isLetterOrDigit() || it == '-' || it == '_' }.ifBlank { "invoice" }
+                        val fileName = rawName
+                            ?.takeIf { SAFE_INVOICE_FILE_NAME.matches(it) }
+                            ?: "iranyaragh-invoice-$safeNumber.pdf"
+                        AppResult.Success(
+                            ir.iraniyaragh.core.model.InvoicePdfArtifact(
+                                documentId = id,
+                                fileName = fileName,
+                                bytes = bytes,
+                                byteCount = bytes.size,
+                                sha256 = serverSha256 ?: computedSha256,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    } catch (error: kotlinx.coroutines.CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        AppResult.Failure(ApiErrors.from(error))
+    }
 }
+
+private val CONTENT_DISPOSITION_FILENAME = Regex("""filename="([^"]+)"""")
+private val UTF8_FILENAME = Regex("""filename\*=UTF-8''([^;]+)""")
+private val SAFE_INVOICE_FILE_NAME = Regex("""[A-Za-z0-9._-]+\.pdf""")
+
+private fun sha256Hex(bytes: ByteArray): String {
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+    val hex = CharArray(digest.size * 2)
+    val chars = "0123456789abcdef"
+    var index = 0
+    digest.forEach { byte ->
+        val value = byte.toInt() and 0xff
+        hex[index++] = chars[value ushr 4]
+        hex[index++] = chars[value and 0x0f]
+    }
+    return String(hex)
+}
+
+private fun decodeUtf8FileName(value: String): String = runCatching {
+    java.net.URLDecoder.decode(value, Charsets.UTF_8.name())
+}.getOrDefault(value)
+
+private fun sanitizeFileName(value: String): String = value
+    .substringAfterLast('/')
+    .substringAfterLast('\\')
+    .filter { it.code >= 32 && it.code != 127 && it != '/' && it != '\\' }
+    .trim()
+    .take(150)
 
 class BlogRepositoryImpl(
     private val api: BlogApi,
@@ -317,6 +391,69 @@ class DoorRepositoryImpl(
             },
             transform = { it.order.toView() },
         )
+    }
+
+    override suspend fun uploadAttachment(
+        id: String,
+        fileName: String,
+        mime: String,
+        bytes: ByteArray,
+    ): AppResult<ir.iraniyaragh.core.model.DoorAttachment> {
+        if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) {
+            return invalid("VALIDATION_ERROR", "Attachment must be 1 byte to 8 MB")
+        }
+        val safeName = sanitizeFileName(fileName)
+        if (safeName.isBlank()) return invalid("VALIDATION_ERROR", "File name is required")
+        val safeMime = mime.ifBlank { "application/octet-stream" }
+        val body = bytes.toRequestBody(safeMime.toMediaTypeOrNull())
+        val part = MultipartBody.Part.createFormData("file", safeName, body)
+        return executeEnvelope(
+            json = json,
+            call = { api.uploadFile(id, part) },
+            transform = { it.attachment.toView() },
+        )
+    }
+
+    override suspend fun downloadAttachment(
+        id: String,
+        fileId: String,
+        fallbackName: String,
+    ): AppResult<ir.iraniyaragh.core.model.DoorAttachmentDownload> = try {
+        val response = api.downloadFile(id, fileId)
+        if (!response.isSuccessful) {
+            AppResult.Failure(ApiErrors.from(response, json))
+        } else {
+            val body = response.body()
+            if (body == null) {
+                AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "CONTRACT_VIOLATION", message = "Unexpected response contract"))
+            } else {
+                val bytes = body.use { it.bytes() }
+                if (bytes.isEmpty()) {
+                    AppResult.Failure(AppError(AppErrorKind.VALIDATION, code = "DOOR_ATTACHMENT_EMPTY"))
+                } else {
+                    val disposition = response.headers()["Content-Disposition"].orEmpty()
+                    val utf8Name = UTF8_FILENAME.find(disposition)?.groupValues?.getOrNull(1)?.let(::decodeUtf8FileName)
+                    val plainName = CONTENT_DISPOSITION_FILENAME.find(disposition)?.groupValues?.getOrNull(1)
+                    val name = listOfNotNull(utf8Name, plainName, sanitizeFileName(fallbackName))
+                        .firstOrNull { it.isNotBlank() }
+                        ?: "door-attachment"
+                    AppResult.Success(
+                        ir.iraniyaragh.core.model.DoorAttachmentDownload(
+                            orderId = id,
+                            attachmentId = fileId,
+                            fileName = sanitizeFileName(name).ifBlank { "door-attachment" },
+                            mime = response.headers()["Content-Type"]?.substringBefore(';')?.trim().orEmpty(),
+                            bytes = bytes,
+                            byteCount = bytes.size,
+                        ),
+                    )
+                }
+            }
+        }
+    } catch (error: kotlinx.coroutines.CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        AppResult.Failure(ApiErrors.from(error))
     }
 
     override suspend fun initiatePayment(id: String): AppResult<PaymentInitiation> = executeEnvelope(

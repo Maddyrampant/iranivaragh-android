@@ -5,4 +5,7 @@
     <string name="stock_out">ناموجود</string>
     <string name="stock_unknown">وضعیت موجودی نامشخص</string>
     <string name="product_image_content_description">تصویر محصول</string>
+    <string name="compare_add_description">افزودن %1$s به مقایسه</string>
+    <string name="compare_remove_description">حذف %1$s از مقایسه</string>
+    <string name="product_card_starting_price">قیمت از</string>
 </resources>

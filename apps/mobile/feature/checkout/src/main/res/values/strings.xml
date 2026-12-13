@@ -3,6 +3,7 @@
     <string name="checkout_title">تسویه خرید</string>
     <string name="checkout_province">استان</string>
     <string name="checkout_city">شهر</string>
+    <string name="checkout_destinations_error">فهرست مقصدهای ارسال دریافت نشد. دوباره تلاش کنید.</string>
     <string name="checkout_address">آدرس</string>
     <string name="checkout_postal_code">کد پستی</string>
     <string name="checkout_recipient">گیرنده</string>
@@ -16,4 +17,6 @@
     <string name="checkout_empty_shipping">روش ارسالی برای این آدرس یافت نشد.</string>
     <string name="checkout_total">مبلغ نهایی سفارش</string>
     <string name="checkout_back">بازگشت</string>
+    <string name="checkout_shipping_discount">تخفیف ارسال</string>
+    <string name="checkout_items_discount">تخفیف کالاها</string>
 </resources>
