@@ -126,4 +126,14 @@
     <string name="trade_quick_payable">مبلغ سبد بعد از افزودن، بدون ارسال: %1$s</string>
     <string name="trade_quick_commit">افزودن پیش‌نمایش به سبد</string>
     <string name="trade_quick_retry">تلاش دوباره با همان درخواست</string>
+    <string name="alert_stock_add">موجود شد خبرم کن</string>
+    <string name="alert_stock_remove">لغو اعلان موجودی</string>
+    <string name="alert_price_add">قیمت کم شد خبرم کن</string>
+    <string name="alert_price_remove">لغو اعلان قیمت</string>
+    <string name="alert_cart_add">فعال‌کردن یادآوری سبد در صندوق اعلان</string>
+    <string name="alert_cart_remove">لغو یادآوری سبد</string>
+    <string name="alert_inbox_notice">این اعلان‌ها داخل صندوق اعلان برنامه نمایش داده می‌شوند.</string>
+    <string name="alert_update_error">تغییر اعلان تأیید نشد. وضعیت فعلی را دوباره بررسی کنید.</string>
+    <string name="alert_refresh">بررسی دوبارهٔ تنظیمات اعلان</string>
+    <string name="alert_open_related">مشاهدهٔ مورد مرتبط</string>
 </resources>

@@ -28,6 +28,8 @@ import ir.iraniyaragh.core.designsystem.ErrorRow
 import ir.iraniyaragh.core.designsystem.LoadingRow
 import ir.iraniyaragh.core.designsystem.PriceText
 import ir.iraniyaragh.core.designsystem.SectionHeader
+import ir.iraniyaragh.core.model.CommerceAlertDestination
+import ir.iraniyaragh.core.model.commerceDestination
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.core.designsystem.errorLabel
 import java.math.BigInteger
@@ -62,7 +64,10 @@ fun AccountServicesRoute(
 }
 
 @Composable
-fun NotificationsRoute(modifier: Modifier = Modifier) {
+fun NotificationsRoute(
+    modifier: Modifier = Modifier,
+    onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
+) {
     val viewModel: NotificationsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     NotificationsScreen(
@@ -71,6 +76,8 @@ fun NotificationsRoute(modifier: Modifier = Modifier) {
         onMarkAllRead = viewModel::markAllRead,
         onSetRead = viewModel::setRead,
         modifier = modifier,
+        onOpenCommerceAlert = onOpenCommerceAlert,
+        cartReminder = { CartCommerceReminderControls() },
     )
 }
 
@@ -233,6 +240,8 @@ fun NotificationsScreen(
     onMarkAllRead: () -> Unit,
     onSetRead: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
+    cartReminder: @Composable () -> Unit = {},
 ) {
     val scale = designScale()
     Column(
@@ -255,6 +264,7 @@ fun NotificationsScreen(
         ) {
             Text(stringResource(R.string.notifications_mark_all))
         }
+        cartReminder()
         val items = state.page?.items.orEmpty()
         if (items.isEmpty() && !state.isLoading && state.error == null) {
             EmptyState(
@@ -275,6 +285,11 @@ fun NotificationsScreen(
                         ) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
                             Text(item.body)
+                            item.commerceDestination()?.let { destination ->
+                                OutlinedButton(onClick = { onOpenCommerceAlert(destination) }) {
+                                    Text(stringResource(R.string.alert_open_related))
+                                }
+                            }
                             Text(Persian.toPersianDigits(item.createdAt), style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 onClick = { onSetRead(item.id, !item.read) },

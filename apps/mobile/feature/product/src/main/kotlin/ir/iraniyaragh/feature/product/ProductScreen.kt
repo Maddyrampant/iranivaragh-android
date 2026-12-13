@@ -89,6 +89,7 @@ fun ProductRoute(
     idOrSlug: String,
     requestedVariantId: String? = null,
     onComplementClick: (String) -> Unit = {},
+    productAlerts: @Composable (ProductVariant) -> Unit = {},
     onReviewsClick: (String) -> Unit = {},
     onCartClick: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -110,6 +111,7 @@ fun ProductRoute(
         onDismissCartError = viewModel::dismissCartError,
         onDismissWishlistError = viewModel::dismissWishlistError,
         onComplementClick = onComplementClick,
+        productAlerts = productAlerts,
         modifier = modifier,
     )
 }
@@ -129,6 +131,7 @@ fun ProductScreen(
     onDismissCartError: () -> Unit = {},
     onDismissWishlistError: () -> Unit = {},
     onComplementClick: (String) -> Unit = {},
+    productAlerts: @Composable (ProductVariant) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val detail = state.detail
@@ -148,6 +151,7 @@ fun ProductScreen(
             onDismissCartError = onDismissCartError,
             onDismissWishlistError = onDismissWishlistError,
             onComplementClick = onComplementClick,
+            productAlerts = productAlerts,
             modifier = modifier,
         )
 
@@ -181,6 +185,7 @@ private fun ProductContent(
     onDismissCartError: () -> Unit,
     onDismissWishlistError: () -> Unit,
     onComplementClick: (String) -> Unit,
+    productAlerts: @Composable (ProductVariant) -> Unit,
     modifier: Modifier,
 ) {
     val scale = designScale()
@@ -251,6 +256,7 @@ private fun ProductContent(
         state.selectedVariant?.takeIf { state.canAddToCart && !state.showingCachedContent }?.let { selected ->
             PublicEstimatePanel(selected.id, state.quantity, onQuantityChange.takeIf { state.cartLine == null })
         }
+        state.selectedVariant?.takeIf { it.isActive && !state.showingCachedContent }?.let { productAlerts(it) }
         SelectedVariantSpecs(state.selectedVariant)
         if (!state.showingCachedContent) ProductComplementsPanel(detail.product, onComplementClick)
         detail.description?.let { description ->

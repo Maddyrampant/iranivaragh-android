@@ -81,6 +81,9 @@ import ir.iraniyaragh.feature.account.InvoiceDetailRoute
 import ir.iraniyaragh.feature.account.InvoicesRoute
 import ir.iraniyaragh.feature.account.LoyaltyRoute
 import ir.iraniyaragh.feature.account.NotificationsRoute
+import ir.iraniyaragh.feature.account.ProductCommerceAlertControls
+import ir.iraniyaragh.core.model.CommerceAlertDestination
+import ir.iraniyaragh.core.model.StockStatus
 import ir.iraniyaragh.feature.auth.AuthRoute
 import ir.iraniyaragh.feature.auth.SessionStatusViewModel
 import ir.iraniyaragh.feature.auth.SessionsRoute
@@ -660,6 +663,9 @@ fun AppNavHost(
                     ProductRoute(
                         idOrSlug = route.slug,
                         requestedVariantId = route.variantId,
+                        productAlerts = { variant ->
+                            ProductCommerceAlertControls(variant.id, variant.stockStatus == StockStatus.OUT_OF_STOCK)
+                        },
                         onComplementClick = { slug -> if (slug != route.slug) navigate(AppRoute.Product(slug)) },
                         onReviewsClick = { slug -> backStack.add(AppRoute.Reviews(slug)) },
                         onCartClick = { backStack.add(AppRoute.Cart) },
@@ -695,7 +701,16 @@ fun AppNavHost(
                     )
                 }
                 entry<AppRoute.Notifications> {
-                    NotificationsRoute(modifier = Modifier.padding(padding))
+                    NotificationsRoute(
+                        modifier = Modifier.padding(padding),
+                        onOpenCommerceAlert = { target ->
+                            when (target) {
+                                CommerceAlertDestination.Cart -> navigate(AppRoute.Cart)
+                                CommerceAlertDestination.Catalog -> navigate(AppRoute.Catalog())
+                                is CommerceAlertDestination.Product -> navigate(AppRoute.Product(target.slug))
+                            }
+                        },
+                    )
                 }
                 entry<AppRoute.Credit> {
                     CreditRoute(modifier = Modifier.padding(padding))

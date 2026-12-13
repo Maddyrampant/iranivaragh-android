@@ -12,6 +12,7 @@ import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CartReorderRepository
 import ir.iraniyaragh.core.model.CatalogRepository
 import ir.iraniyaragh.core.model.CheckoutRepository
+import ir.iraniyaragh.core.model.CommerceAlertsRepository
 import ir.iraniyaragh.core.model.CreditRepository
 import ir.iraniyaragh.core.model.CustomerProfileRepository
 import ir.iraniyaragh.core.model.CustomerProjectsRepository
@@ -308,6 +309,14 @@ object NetworkModule {
     @Provides
     @Singleton
     fun loyaltyRepository(impl: LoyaltyRepositoryImpl): LoyaltyRepository = impl
+
+    @Provides
+    @Singleton
+    fun commerceAlertsApi(retrofit: Retrofit): CommerceAlertsApi = retrofit.create(CommerceAlertsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun commerceAlertsRepository(impl: CommerceAlertsRepositoryImpl): CommerceAlertsRepository = impl
 
     @Provides
     @Singleton
