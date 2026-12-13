@@ -21,6 +21,7 @@ import ir.iraniyaragh.core.model.OrderRepository
 import ir.iraniyaragh.core.model.PaymentHandoffLauncher
 import ir.iraniyaragh.core.model.PaymentRepository
 import ir.iraniyaragh.core.model.PublicCommerceEstimateRepository
+import ir.iraniyaragh.core.model.PublicShippingCampaignRepository
 import ir.iraniyaragh.core.model.ProductComplementsRepository
 import ir.iraniyaragh.core.model.PendingOperationReconciler
 import ir.iraniyaragh.core.model.ReconciliationScheduler
@@ -31,6 +32,7 @@ import ir.iraniyaragh.core.model.SupportRepository
 import ir.iraniyaragh.core.model.WishlistRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import okhttp3.CookieJar
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -191,6 +193,18 @@ object NetworkModule {
     @Provides
     @Singleton
     fun publicEstimateRepository(impl: PublicCommerceEstimateRepositoryImpl): PublicCommerceEstimateRepository = impl
+
+    @Provides
+    @Singleton
+    fun publicCampaignApi(@Named("public") retrofit: Retrofit, @Named("public") http: OkHttpClient): PublicCampaignApi =
+        retrofit.newBuilder()
+            .client(http.newBuilder().cookieJar(CookieJar.NO_COOKIES).build())
+            .build()
+            .create(PublicCampaignApi::class.java)
+
+    @Provides
+    @Singleton
+    fun publicShippingCampaignRepository(impl: PublicShippingCampaignRepositoryImpl): PublicShippingCampaignRepository = impl
 
     @Provides
     @Singleton

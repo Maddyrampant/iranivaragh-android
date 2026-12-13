@@ -11,4 +11,10 @@
     <string name="product_card_view">دیدن محصول</string>
     <string name="product_card_add">افزودن به سبد</string>
     <string name="product_card_adding">در حال افزودن…</string>
+    <string name="shipping_campaign_nationwide">ارسال رایگان سراسر کشور</string>
+    <string name="shipping_campaign_cities">ارسال رایگان به %1$s</string>
+    <string name="shipping_campaign_city_join">" و "</string>
+    <string name="shipping_campaign_millions">%1$s میلیون تومان</string>
+    <string name="shipping_campaign_over">خرید بالای %1$s</string>
+    <string name="shipping_campaign_at_least">خرید از %1$s</string>
 </resources>

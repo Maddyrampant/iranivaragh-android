@@ -119,6 +119,11 @@ fun ProductCard(
                     status = product.stockStatus,
                     modifier = Modifier.padding(top = scale.spaceXs),
                 )
+                if (product.stockStatus == StockStatus.IN_STOCK || product.stockStatus == StockStatus.LOW_STOCK) {
+                    LocalPublicShippingCampaign.current?.let { campaign ->
+                        ShippingCampaignNotice(campaign, Modifier.padding(top = scale.spaceXs))
+                    }
+                }
                 if (onQuickCart != null) {
                     val fontScale = LocalDensity.current.fontScale
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = scale.spaceXs)) {

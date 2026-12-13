@@ -1,4 +1,24 @@
-# API-to-mobile feature parity (verified base 69dab62)
+# Website and Android customer feature parity
+
+## Current acceptance checkpoint · 14 December 2026 (Asia/Tehran)
+
+Website reference: deployed website commit `309ac8a`; Android test branch `ci/customer-android-readiness`. This is a customer app, not an admin client. Repository/CI evidence, live public API evidence, and production customer acceptance are separate.
+
+| Customer path | Verified now | Still required |
+| --- | --- | --- |
+| Browse and add from Home | Exact eligible single SKU adds to the shared cart; multiple models use the real variant chooser. View and Add are distinct. [Android CI 49166124785](https://github.com/Maddyrampant/iranivaragh-android/actions/runs/49166124785) passed, including API 34/36. | Physical device checks at release. |
+| Compare products | Comparison uses canonical product IDs and real category/attribute data; exact-SKU shortcuts only; multi-model products require a variant decision. [Android CI 49164851281](https://github.com/Maddyrampant/iranivaragh-android/actions/runs/49164851281) passed. | Physical device review. |
+| Estimate guest shipping | Actual cart quantities and versioned province/city feed `POST /commerce/estimate`. The app distinguishes free, progress, and unavailable; this is not a payment quote. [Android CI 49166978350](https://github.com/Maddyrampant/iranivaragh-android/actions/runs/49166978350) passed on both emulators. | Customer/coupon-aware estimate and live customer checkout acceptance are separate. |
+| Free shipping on cards | The website's public campaign feed returned an active automatic city-scoped rule (Tehran and Karaj, `200000001` IRR inclusive encoding of “over 20 million toman”). Android uses the same feed for purchasable cards and removes expired offers. Local tests and test APK compilation passed. | Confirm Android candidate tests and device rendering in the exact build, including expiry/no stock. |
+| Native account and checkout | Website [PR 610](https://github.com/Hordekiller/Iraniyaragh/pull/610) checks passed; the change has not been merged or deployed. Keep production native sign-in off. Signed-out shoppers are gated before protected preview and address collection; [Android CI 49168976093](https://github.com/Maddyrampant/iranivaragh-android/actions/runs/49168976093) passed. Website fallback does not take the app cart with it. | Authorized backend deployment, production-equivalent customer sign-in/session/refresh and a dedicated end-to-end checkout acceptance; risks are not resolved by green test CI alone. |
+| Coupons | Server verifies eligibility; app changes separate account sign-in from edit/remove controls. Guest codes are not automatically transferred to the browser or submitted on sign-in. | Hosted and authenticated acceptance, and guest deferred-coupon parity if introduced deliberately. |
+| Invoice PDF | Android already requests, downloads and opens invoice artifacts through the account API and a scoped local FileProvider. | Verify real authenticated access and handoff on a device with non-production test data. |
+| Repeat an order, trade quick order, project lists, loyalty/referrals | Website has relevant customer endpoints; no implemented Android calls were found in this candidate for reorder, trade quick order, projects or loyalty. Existing in-app notifications are distinct from push. | Integrate and verify each customer action against the actual API; do not treat interface or menu labels as proof of availability. |
+| Payments and installation | Unsigned package/security checks are not signatures or live payment tests. The www payment association redirected to a 404 for the apex `assetlinks.json`; association for the actual signing certificate is not established. | Correct associations on required hosts, signed APK, physical-device callback and reconciliation acceptance, and separate publishing approval. No test order or payment was made. |
+
+## Historical implementation baseline (69dab62)
+
+The table below is historical; when it conflicts with the checkpoint above, use the newer evidence.
 
 Source of truth: committed `apps/api/openapi.json`, `apps/api/src/**`, `packages/contracts/src/**`, `docs/` in this worktree; the authoritative native auth contract worktree at `/home/solo/development/app irani yaragh/Iraniyaragh-auth-contract` was read-only. Statuses describe the **backend**, not the Android app. `Planned` means the Android client has not implemented it yet; Android rows marked Phase 3 are client-only and are not evidence of production backend deployment.
 

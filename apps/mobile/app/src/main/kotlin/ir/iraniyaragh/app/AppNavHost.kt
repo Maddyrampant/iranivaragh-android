@@ -45,6 +45,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.rememberCoroutineScope
 import ir.iraniyaragh.core.ui.CompareActions
 import ir.iraniyaragh.core.ui.LocalCompareActions
+import ir.iraniyaragh.core.ui.LocalPublicShippingCampaign
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -465,7 +466,12 @@ fun AppNavHost(
             }
         },
     ) { padding ->
-        CompositionLocalProvider(LocalCompareActions provides compareActions) {
+        val shippingCampaignViewModel: PublicShippingCampaignViewModel = hiltViewModel()
+        val shippingCampaign by shippingCampaignViewModel.state.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalCompareActions provides compareActions,
+            LocalPublicShippingCampaign provides shippingCampaign,
+        ) {
         NavDisplay(
             backStack = backStack,
             onBack = { backStack.removeLastOrNull() },
