@@ -8,6 +8,7 @@ import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CartReorderRepository
 import ir.iraniyaragh.core.model.IdempotencyStore
 import ir.iraniyaragh.core.model.CartView
+import ir.iraniyaragh.core.model.SessionIdentity
 import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.network.dto.ApiEnvelope
 import ir.iraniyaragh.core.network.dto.CartDataDto
@@ -36,6 +37,10 @@ class CartRepositoryImpl @Inject constructor(
     override val cart: StateFlow<CartView?> = _cart.asStateFlow()
 
     override suspend fun get(): AppResult<CartView> = currentCart()
+
+    internal fun adoptAccountCart(session: SessionIdentity, data: CartView) {
+        if (sessionManager.sessionState.value == session) _cart.value = data
+    }
 
     override suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome> {
         quantityError(quantity)?.let { return AppResult.Failure(it) }

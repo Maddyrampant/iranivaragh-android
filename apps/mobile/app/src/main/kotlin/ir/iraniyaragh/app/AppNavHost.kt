@@ -73,6 +73,7 @@ import ir.iraniyaragh.core.designsystem.BrandMark
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.feature.account.AccountServicesRoute
 import ir.iraniyaragh.feature.account.CreditRoute
+import ir.iraniyaragh.feature.account.CustomerProjectsRoute
 import ir.iraniyaragh.feature.account.InvoiceDetailRoute
 import ir.iraniyaragh.feature.account.InvoicesRoute
 import ir.iraniyaragh.feature.account.LoyaltyRoute
@@ -165,6 +166,9 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object Loyalty : AppRoute
+
+    @Serializable
+    data object CustomerProjects : AppRoute
 
     @Serializable
     data object Invoices : AppRoute
@@ -672,6 +676,7 @@ fun AppNavHost(
                         onNotificationsClick = { backStack.add(AppRoute.Notifications) },
                         onCreditClick = { backStack.add(AppRoute.Credit) },
                         onLoyaltyClick = { backStack.add(AppRoute.Loyalty) },
+                        onProjectsClick = { backStack.add(AppRoute.CustomerProjects) },
                         onInvoicesClick = { backStack.add(AppRoute.Invoices) },
                         onDoorsClick = { backStack.add(AppRoute.DoorDesigner) },
                         onBlogClick = { backStack.add(AppRoute.BlogList) },
@@ -687,6 +692,14 @@ fun AppNavHost(
                 entry<AppRoute.Loyalty> {
                     LoyaltyRoute(
                         onSignIn = { backStack.add(AppRoute.Account) },
+                        modifier = Modifier.padding(padding),
+                    )
+                }
+                entry<AppRoute.CustomerProjects> {
+                    CustomerProjectsRoute(
+                        onSignIn = { backStack.add(AppRoute.Account) },
+                        onOpenCart = { backStack.add(AppRoute.Cart) },
+                        onProduct = { slug -> navigate(AppRoute.Product(slug)) },
                         modifier = Modifier.padding(padding),
                     )
                 }

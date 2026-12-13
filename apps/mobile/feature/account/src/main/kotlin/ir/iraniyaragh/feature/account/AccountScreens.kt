@@ -37,6 +37,7 @@ fun AccountServicesRoute(
     onNotificationsClick: () -> Unit,
     onCreditClick: () -> Unit,
     onLoyaltyClick: () -> Unit,
+    onProjectsClick: () -> Unit,
     onInvoicesClick: () -> Unit,
     onDoorsClick: () -> Unit,
     onBlogClick: () -> Unit,
@@ -50,6 +51,7 @@ fun AccountServicesRoute(
         onNotificationsClick = onNotificationsClick,
         onCreditClick = onCreditClick,
         onLoyaltyClick = onLoyaltyClick,
+        onProjectsClick = onProjectsClick,
         onInvoicesClick = onInvoicesClick,
         onDoorsClick = onDoorsClick,
         onBlogClick = onBlogClick,
@@ -147,6 +149,7 @@ fun AccountServicesScreen(
     onNotificationsClick: () -> Unit,
     onCreditClick: () -> Unit,
     onLoyaltyClick: () -> Unit,
+    onProjectsClick: () -> Unit,
     onInvoicesClick: () -> Unit,
     onDoorsClick: () -> Unit,
     onBlogClick: () -> Unit,
@@ -201,6 +204,9 @@ fun AccountServicesScreen(
         }
         OutlinedButton(onClick = onLoyaltyClick, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.loyalty_title))
+        }
+        OutlinedButton(onClick = onProjectsClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.projects_title))
         }
         OutlinedButton(onClick = onInvoicesClick, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.account_invoices))

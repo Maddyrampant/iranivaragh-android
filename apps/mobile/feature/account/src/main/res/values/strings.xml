@@ -65,4 +65,19 @@
     <string name="loyalty_history_referral">امتیاز دعوت</string>
     <string name="loyalty_history_referral_reversal">برگشت امتیاز دعوت</string>
     <string name="loyalty_history_detail">%1$s امتیاز، %2$s</string>
+    <string name="projects_title">فهرست پروژه‌های خرید</string>
+    <string name="projects_sign_in_hint">برای دیدن و ذخیرهٔ فهرست پروژه‌ها وارد حساب مشتری شوید.</string>
+    <string name="projects_load_error">فهرست پروژه‌ها دریافت نشد.</string>
+    <string name="projects_action_error">درخواست پروژه تأیید نشد.</string>
+    <string name="projects_refresh_needed">اطلاعات تغییر کرده یا نتیجهٔ تلاش قبلی نامشخص است. پروژه‌ها و سبد را دوباره بررسی کنید.</string>
+    <string name="projects_empty_cart">برای ذخیرهٔ پروژه، ابتدا محصولی به سبد اضافه کنید.</string>
+    <string name="projects_empty">هنوز پروژه‌ای ذخیره نشده است.</string>
+    <string name="projects_empty_items">این پروژه کالایی ندارد.</string>
+    <string name="projects_item_unavailable">این مدل برای سفارش در دسترس نیست.</string>
+    <string name="projects_title_hint">نام پروژه</string>
+    <string name="projects_save_cart">ذخیرهٔ سبد فعلی به‌عنوان پروژه</string>
+    <string name="projects_add_cart">افزودن اقلام پروژه به سبد</string>
+    <string name="projects_open_cart">مشاهدهٔ سبد خرید</string>
+    <string name="projects_saved">پروژهٔ «%1$s» ذخیره شد.</string>
+    <string name="projects_added">اقلام «%1$s» با شرایط فعلی فروش به سبد اضافه شدند.</string>
 </resources>
