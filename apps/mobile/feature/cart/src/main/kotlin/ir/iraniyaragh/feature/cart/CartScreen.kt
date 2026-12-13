@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,8 +43,9 @@ fun CartRoute(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: CartViewModel = hiltViewModel()
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
     val customer by viewModel.customerSession.collectAsStateWithLifecycle()
+    val state = if (loaded.owner == customer) loaded else CartUiState(isLoading = true, owner = customer)
     val basket = state.cart?.lines.orEmpty().map { PublicEstimateRequest(it.variantId, it.quantity) }
     val canEstimate = customer == null && state.cart?.promotion?.couponCode == null &&
         !state.isLoading && !state.isMutating && basket.isNotEmpty()
@@ -56,22 +58,24 @@ fun CartRoute(
             onDismiss = { estimateOpen = false },
         )
     }
-    CartScreen(
-        state = state,
-        onReload = viewModel::load,
-        onSetQuantity = viewModel::setQuantity,
-        onRemove = viewModel::remove,
-        onCouponChange = viewModel::onCouponChange,
-        onApplyCoupon = viewModel::applyCoupon,
-        onRemoveCoupon = viewModel::removeCoupon,
-        onDismissError = viewModel::dismissError,
-        onDismissNotice = viewModel::dismissNotice,
-        onCheckoutClick = onCheckoutClick,
-        modifier = modifier,
-        onEstimateShipping = if (canEstimate) ({ estimateOpen = true }) else null,
-        customerCanApplyCoupon = customer != null,
-        onCouponSignIn = onCheckoutClick,
-    )
+    key(customer) {
+        CartScreen(
+            state = state,
+            onReload = viewModel::load,
+            onSetQuantity = viewModel::setQuantity,
+            onRemove = viewModel::remove,
+            onCouponChange = viewModel::onCouponChange,
+            onApplyCoupon = viewModel::applyCoupon,
+            onRemoveCoupon = viewModel::removeCoupon,
+            onDismissError = viewModel::dismissError,
+            onDismissNotice = viewModel::dismissNotice,
+            onCheckoutClick = onCheckoutClick,
+            modifier = modifier,
+            onEstimateShipping = if (canEstimate) ({ estimateOpen = true }) else null,
+            customerCanApplyCoupon = customer != null,
+            onCouponSignIn = onCheckoutClick,
+        )
+    }
 }
 
 @Composable

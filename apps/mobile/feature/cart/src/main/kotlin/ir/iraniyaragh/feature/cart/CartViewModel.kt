@@ -15,10 +15,12 @@ import ir.iraniyaragh.core.model.CheckoutRepository
 import ir.iraniyaragh.core.model.DeliveryDestination
 import ir.iraniyaragh.core.model.PublicCommerceEstimateRepository
 import ir.iraniyaragh.core.model.PublicEstimateRequest
+import ir.iraniyaragh.core.model.SessionIdentity
 import ir.iraniyaragh.core.model.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -38,6 +40,7 @@ data class CartUiState(
     val notice: CartNotice? = null,
     val couponCode: String = "",
     val couponInputError: CouponInputError? = null,
+    val owner: SessionIdentity? = null,
 )
 
 enum class CouponInputError { SIGN_IN, FORMAT, REJECTED, UNAVAILABLE }
@@ -54,7 +57,7 @@ class CartViewModel @Inject constructor(
     private val checkoutRepository: CheckoutRepository,
     private val publicEstimates: PublicCommerceEstimateRepository,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(CartUiState())
+    private val _state = MutableStateFlow(CartUiState(isLoading = true))
     val state: StateFlow<CartUiState> = _state.asStateFlow()
     val customerSession = sessionManager.sessionState
     suspend fun deliveryDestinations() = checkoutRepository.destinations()
@@ -64,43 +67,59 @@ class CartViewModel @Inject constructor(
         destination: DeliveryDestination,
     ): AppResult<BasketShippingEstimate> {
         val current = _state.value
-        if (customerSession.value != null || current.isLoading || current.isMutating ||
-            current.cart?.promotion?.couponCode != null || current.cart?.lines?.map {
-                PublicEstimateRequest(it.variantId, it.quantity)
-            } != lines
-        ) return AppResult.Failure(AppError(AppErrorKind.VALIDATION))
-        return publicEstimates.estimateShipping(lines, destination)
+        fun stillCurrent() = customerSession.value == null && current.owner == null &&
+            _state.value === current && !current.isLoading && !current.isMutating &&
+            current.cart?.promotion?.couponCode == null &&
+            current.cart?.lines?.map { PublicEstimateRequest(it.variantId, it.quantity) } == lines
+        if (!stillCurrent()) return AppResult.Failure(AppError(AppErrorKind.VALIDATION))
+        val result = publicEstimates.estimateShipping(lines, destination)
+        return if (stillCurrent()) result else AppResult.Failure(AppError(AppErrorKind.VALIDATION))
     }
-
-    private var mergedGeneration: String? = null
 
     init {
         viewModelScope.launch {
-            sessionManager.sessionState.collect { identity ->
-                if (identity != null && mergedGeneration != identity.generation) {
-                    mergedGeneration = identity.generation
-                    syncAfterLogin()
-                }
+            customerSession.collectLatest { owner ->
+                _state.value = CartUiState(isLoading = true, owner = owner)
+                fetch(owner)
             }
         }
-        load()
     }
 
     fun load() {
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            when (val result = repository.get()) {
-                is AppResult.Success -> _state.update { it.copy(cart = result.data, isLoading = false) }
-                is AppResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error) }
+        val owner = customerSession.value
+        val current = _state.value
+        if (current.owner != owner || current.isLoading || current.isMutating) return
+        _state.update { it.copy(isLoading = true, error = null) }
+        viewModelScope.launch { fetch(owner) }
+    }
+
+    private fun ownsCart(owner: SessionIdentity?) =
+        customerSession.value == owner && _state.value.owner == owner
+
+    private suspend fun fetch(owner: SessionIdentity?) {
+        if (!ownsCart(owner)) return
+        val result = if (owner == null) {
+            when (val guest = repository.get()) {
+                is AppResult.Success -> AppResult.Success(CartOutcome.Updated(guest.data))
+                is AppResult.Failure -> guest
             }
+        } else {
+            // The account cart is loaded through merge, not a competing get().
+            repository.syncAfterLogin()
         }
+        if (!ownsCart(owner)) return
+        when (result) {
+            is AppResult.Success -> applyOutcome(result.data)
+            is AppResult.Failure -> _state.update { it.copy(error = result.error) }
+        }
+        _state.update { it.copy(isLoading = false) }
     }
 
     fun add(variantId: String) = mutate { repository.add(variantId, 1) }
 
     fun setQuantity(variantId: String, quantity: Int) {
         val current = _state.value
-        if (current.isLoading || current.isMutating) return
+        if (!ownsCart(current.owner) || current.isLoading || current.isMutating) return
         val line = current.cart?.lines?.firstOrNull { it.variantId == variantId } ?: return
         if (quantity == line.quantity) return
         if (quantity !in 1..minOf(CART_QUANTITY_LIMIT, line.available)) {
@@ -113,6 +132,7 @@ class CartViewModel @Inject constructor(
     fun remove(variantId: String) = mutate { repository.remove(variantId) }
 
     fun applyCoupon() {
+        if (!ownsCart(_state.value.owner)) return
         val code = formatCouponCode(_state.value.couponCode)
         when {
             customerSession.value == null -> setCouponError(CouponInputError.SIGN_IN)
@@ -122,6 +142,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun removeCoupon() {
+        if (!ownsCart(_state.value.owner)) return
         if (customerSession.value == null) {
             setCouponError(CouponInputError.SIGN_IN)
             return
@@ -130,7 +151,7 @@ class CartViewModel @Inject constructor(
     }
 
     fun onCouponChange(value: String) {
-        if (customerSession.value != null && value.length <= 64) {
+        if (_state.value.owner != null && ownsCart(_state.value.owner) && value.length <= 64) {
             _state.update { it.copy(couponCode = value, couponInputError = null) }
         }
     }
@@ -140,14 +161,15 @@ class CartViewModel @Inject constructor(
     }
 
     private fun mutateCoupon(call: suspend () -> AppResult<CartOutcome>) {
-        val generation = customerSession.value?.generation ?: return
+        val owner = customerSession.value ?: return
+        if (!ownsCart(owner)) return
         if (_state.value.isLoading || _state.value.isMutating) return
         _state.update { it.copy(isMutating = true, couponInputError = null, error = null, notice = null) }
         viewModelScope.launch {
             try {
-                if (customerSession.value?.generation != generation) return@launch
+                if (!ownsCart(owner)) return@launch
                 val result = call()
-                if (customerSession.value?.generation != generation) return@launch
+                if (!ownsCart(owner)) return@launch
                 when (result) {
                     is AppResult.Success -> applyOutcome(result.data)
                     is AppResult.Failure -> setCouponError(
@@ -159,7 +181,7 @@ class CartViewModel @Inject constructor(
                     )
                 }
             } finally {
-                _state.update { it.copy(isMutating = false) }
+                if (ownsCart(owner)) _state.update { it.copy(isMutating = false) }
             }
         }
     }
@@ -172,23 +194,23 @@ class CartViewModel @Inject constructor(
         _state.update { it.copy(notice = null) }
     }
 
-    private fun syncAfterLogin() {
-        viewModelScope.launch {
-            when (val result = repository.syncAfterLogin()) {
-                is AppResult.Success -> applyOutcome(result.data)
-                is AppResult.Failure -> _state.update { it.copy(error = result.error) }
-            }
-        }
-    }
-
     private fun mutate(call: suspend () -> AppResult<CartOutcome>) {
+        val owner = customerSession.value
+        val current = _state.value
+        if (!ownsCart(owner) || current.isLoading || current.isMutating) return
+        _state.update { it.copy(isMutating = true, error = null, notice = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isMutating = true, error = null, notice = null) }
-            when (val result = call()) {
-                is AppResult.Success -> applyOutcome(result.data)
-                is AppResult.Failure -> _state.update { it.copy(error = result.error) }
+            try {
+                if (!ownsCart(owner)) return@launch
+                val result = call()
+                if (!ownsCart(owner)) return@launch
+                when (result) {
+                    is AppResult.Success -> applyOutcome(result.data)
+                    is AppResult.Failure -> _state.update { it.copy(error = result.error) }
+                }
+            } finally {
+                if (ownsCart(owner)) _state.update { it.copy(isMutating = false) }
             }
-            _state.update { it.copy(isMutating = false) }
         }
     }
 
