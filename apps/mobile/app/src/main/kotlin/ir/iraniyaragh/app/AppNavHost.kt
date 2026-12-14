@@ -551,6 +551,7 @@ fun AppNavHost(
                 entry<AppRoute.Cart> {
                     CartRoute(
                         onCheckoutClick = { backStack.add(AppRoute.Checkout) },
+                        nativeCouponDraftAvailable = BuildConfig.NATIVE_CUSTOMER_AUTH,
                         modifier = Modifier.padding(padding),
                     )
                 }

@@ -27,6 +27,7 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
     private val notificationsKey = booleanPreferencesKey("notifications_enabled")
     private val searchHistoryKey = stringPreferencesKey("search_history")
     private val guestWishlistKey = stringPreferencesKey("guest_wishlist_slugs")
+    private val guestCouponKey = stringPreferencesKey("guest_coupon_draft")
     private val comparisonKey = stringPreferencesKey("product_comparison_slugs")
 
     val comparisonSlugs: Flow<List<String>> = context.appDataStore.data.map { preferences ->
@@ -96,6 +97,25 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
 
     suspend fun clearSearchHistory() {
         context.appDataStore.edit { it.remove(searchHistoryKey) }
+    }
+
+    val guestCouponDraft: Flow<String?> = context.appDataStore.data.map { it[guestCouponKey] }
+
+    suspend fun writeGuestCouponDraft(code: String?, stillGuest: () -> Boolean) {
+        context.appDataStore.edit { preferences ->
+            if (stillGuest()) {
+                if (code == null) preferences.remove(guestCouponKey)
+                else preferences[guestCouponKey] = code
+            }
+        }
+    }
+
+    suspend fun takeGuestCouponDraft(stillOwnsCart: () -> Boolean): String? {
+        var draft: String? = null
+        context.appDataStore.edit { preferences ->
+            if (stillOwnsCart()) draft = preferences.remove(guestCouponKey)
+        }
+        return draft
     }
 
     val guestWishlistSlugs: Flow<List<String>> = context.appDataStore.data.map { preferences ->

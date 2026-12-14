@@ -16,6 +16,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,8 +42,10 @@ import ir.iraniyaragh.core.designsystem.PriceText
 fun CartRoute(
     onCheckoutClick: () -> Unit,
     modifier: Modifier = Modifier,
+    nativeCouponDraftAvailable: Boolean = false,
 ) {
     val viewModel: CartViewModel = hiltViewModel()
+    LaunchedEffect(nativeCouponDraftAvailable) { viewModel.configureGuestCouponDraft(nativeCouponDraftAvailable) }
     val loaded by viewModel.state.collectAsStateWithLifecycle()
     val customer by viewModel.customerSession.collectAsStateWithLifecycle()
     val state = if (loaded.owner == customer) loaded else CartUiState(isLoading = true, owner = customer)
@@ -74,6 +77,8 @@ fun CartRoute(
             onEstimateShipping = if (canEstimate) ({ estimateOpen = true }) else null,
             customerCanApplyCoupon = customer != null,
             onCouponSignIn = onCheckoutClick,
+            onSaveGuestCoupon = viewModel::saveGuestCouponDraft.takeIf { nativeCouponDraftAvailable },
+            onClearGuestCoupon = viewModel::clearGuestCouponDraft,
         )
     }
 }
@@ -94,6 +99,8 @@ fun CartScreen(
     onEstimateShipping: (() -> Unit)? = null,
     customerCanApplyCoupon: Boolean = false,
     onCouponSignIn: () -> Unit = onCheckoutClick,
+    onSaveGuestCoupon: (() -> Unit)? = null,
+    onClearGuestCoupon: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -169,6 +176,9 @@ fun CartScreen(
                     onApply = onApplyCoupon,
                     onRemove = onRemoveCoupon,
                     onSignIn = onCouponSignIn,
+                    guestDraft = state.guestCouponDraft,
+                    onSaveGuestCoupon = onSaveGuestCoupon,
+                    onClearGuestCoupon = onClearGuestCoupon,
                 )
             }
         }
@@ -204,10 +214,37 @@ fun CartCouponSection(
     onApply: () -> Unit,
     onRemove: () -> Unit,
     onSignIn: () -> Unit,
+    guestDraft: String? = null,
+    onSaveGuestCoupon: (() -> Unit)? = null,
+    onClearGuestCoupon: () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(IraniyaraghTokens.SpacingXs)) {
         if (!signedIn) {
             Text(stringResource(R.string.cart_coupon_requires_sign_in))
+            if (onSaveGuestCoupon != null) {
+                if (guestDraft == null) {
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = onInput,
+                        label = { Text(stringResource(R.string.cart_coupon_hint)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = inputError != null,
+                        enabled = !busy,
+                    )
+                    OutlinedButton(
+                        onClick = onSaveGuestCoupon, enabled = !busy && input.isNotBlank(),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(stringResource(R.string.cart_coupon_save_draft))
+                    }
+                } else {
+                    Text(stringResource(R.string.cart_coupon_draft_saved, guestDraft))
+                    OutlinedButton(onClick = onClearGuestCoupon, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.cart_coupon_clear_draft))
+                    }
+                }
+            }
             OutlinedButton(onClick = onSignIn, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.cart_coupon_sign_in))
             }
@@ -230,7 +267,7 @@ fun CartCouponSection(
                 Text(stringResource(R.string.cart_coupon_apply))
             }
         }
-        if (signedIn && inputError != null) {
+        if ((signedIn || onSaveGuestCoupon != null) && inputError != null) {
             val label = when (inputError) {
                 CouponInputError.SIGN_IN -> R.string.cart_coupon_requires_sign_in
                 CouponInputError.FORMAT -> R.string.cart_coupon_format

@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.iraniyaragh.core.common.AppError
 import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.AppResult
+import ir.iraniyaragh.core.datastore.GuestCouponDraftStore
+import java.io.IOException
 import ir.iraniyaragh.core.model.CartMergeWarning
 import ir.iraniyaragh.core.model.CartOutcome
 import ir.iraniyaragh.core.model.CartRepository
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,6 +43,7 @@ data class CartUiState(
     val error: AppError? = null,
     val notice: CartNotice? = null,
     val couponCode: String = "",
+    val guestCouponDraft: String? = null,
     val couponInputError: CouponInputError? = null,
     val owner: SessionIdentity? = null,
 )
@@ -58,10 +62,60 @@ class CartViewModel @Inject constructor(
     private val checkoutRepository: CheckoutRepository,
     private val publicEstimates: PublicCommerceEstimateRepository,
     private val customerShipping: CustomerCartShippingRepository,
+    private val guestCouponStore: GuestCouponDraftStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CartUiState(isLoading = true))
     val state: StateFlow<CartUiState> = _state.asStateFlow()
     val customerSession = sessionManager.sessionState
+    private var nativeDraftEnabled = false
+    private var guestDraft: String? = null
+
+    fun configureGuestCouponDraft(nativeLoginAvailable: Boolean) {
+        nativeDraftEnabled = nativeLoginAvailable
+        val owner = customerSession.value
+        if (!ownsCart(owner)) return
+        if (owner == null) {
+            _state.update { it.copy(guestCouponDraft = guestDraft.takeIf { nativeDraftEnabled }) }
+        } else if (nativeDraftEnabled) viewModelScope.launch { restoreGuestCoupon(owner) }
+    }
+
+    fun saveGuestCouponDraft() {
+        val code = formatCouponCode(_state.value.couponCode)
+        if (!nativeDraftEnabled || !ownsCart(null) || _state.value.cart?.lines.isNullOrEmpty()) return
+        if (code == null) setCouponError(CouponInputError.FORMAT)
+        else writeGuestCouponDraft(code)
+    }
+
+    fun clearGuestCouponDraft() = writeGuestCouponDraft(null)
+
+    private fun writeGuestCouponDraft(code: String?) {
+        if (!nativeDraftEnabled || !ownsCart(null)) return
+        viewModelScope.launch {
+            try {
+                guestCouponStore.write(code) { nativeDraftEnabled && ownsCart(null) }
+                if (ownsCart(null)) _state.update { it.copy(couponCode = "", couponInputError = null) }
+            } catch (_: IOException) {
+                if (ownsCart(null)) setCouponError(CouponInputError.UNAVAILABLE)
+            }
+        }
+    }
+
+    private suspend fun restoreGuestCoupon(owner: SessionIdentity) {
+        fun ready(): Boolean {
+            val current = _state.value
+            return nativeDraftEnabled && ownsCart(owner) && !current.isLoading &&
+                !current.isMutating && current.error == null && current.couponCode.isBlank() &&
+                !current.cart?.lines.isNullOrEmpty() && current.cart?.promotion?.couponCode == null
+        }
+        if (!ready()) return
+        try {
+            val code = guestCouponStore.takeIfReady { ready() }?.let(::formatCouponCode) ?: return
+            // Restore for review only. Never send a coupon to a different customer or to the website fallback.
+            if (ready()) _state.update { it.copy(couponCode = code, couponInputError = null) }
+        } catch (_: IOException) {
+            if (ready()) setCouponError(CouponInputError.UNAVAILABLE)
+        }
+    }
     suspend fun deliveryDestinations() = checkoutRepository.destinations()
 
     suspend fun estimateShipping(
@@ -83,8 +137,20 @@ class CartViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             customerSession.collectLatest { owner ->
-                _state.value = CartUiState(isLoading = true, owner = owner)
+                _state.value = CartUiState(
+                    isLoading = true,
+                    owner = owner,
+                    guestCouponDraft = guestDraft.takeIf { owner == null && nativeDraftEnabled },
+                )
                 fetch(owner)
+            }
+        }
+        viewModelScope.launch {
+            guestCouponStore.draft.catch { error ->
+                if (error !is IOException) throw error
+            }.collect { code ->
+                guestDraft = code?.let(::formatCouponCode)
+                if (ownsCart(null) && nativeDraftEnabled) _state.update { it.copy(guestCouponDraft = guestDraft) }
             }
         }
     }
@@ -117,6 +183,7 @@ class CartViewModel @Inject constructor(
             is AppResult.Failure -> _state.update { it.copy(error = result.error) }
         }
         _state.update { it.copy(isLoading = false) }
+        if (owner != null && result is AppResult.Success) restoreGuestCoupon(owner)
     }
 
     fun add(variantId: String) = mutate { repository.add(variantId, 1) }
@@ -155,7 +222,8 @@ class CartViewModel @Inject constructor(
     }
 
     fun onCouponChange(value: String) {
-        if (_state.value.owner != null && ownsCart(_state.value.owner) && value.length <= 64) {
+        val owner = _state.value.owner
+        if ((owner != null || nativeDraftEnabled) && ownsCart(owner) && value.length <= 64) {
             _state.update { it.copy(couponCode = value, couponInputError = null) }
         }
     }

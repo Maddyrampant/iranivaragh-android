@@ -17,6 +17,7 @@ android {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:model"))
+    implementation(project(":core:datastore"))
     implementation(project(":core:designsystem"))
 
     implementation(platform(libs.androidx.compose.bom))

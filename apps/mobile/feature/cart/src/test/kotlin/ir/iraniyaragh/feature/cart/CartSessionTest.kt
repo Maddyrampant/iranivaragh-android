@@ -1,6 +1,7 @@
 package ir.iraniyaragh.feature.cart
 
 import ir.iraniyaragh.core.common.AppResult
+import ir.iraniyaragh.core.datastore.GuestCouponDraftStore
 import ir.iraniyaragh.core.model.*
 import ir.iraniyaragh.core.testing.FakeSessionManager
 import ir.iraniyaragh.core.testing.fakePrincipal
@@ -33,6 +34,8 @@ class CartSessionTest {
     private var mergeCalls = 0
     private var quantityCalls = 0
     private var couponCalls = 0
+    private val savedCoupons = MutableStateFlow<String?>(null)
+    private var lastAppliedCoupon: String? = null
 
     @Before fun initMain() = Dispatchers.setMain(dispatcher)
     @After fun resetMain() = Dispatchers.resetMain()
@@ -97,6 +100,72 @@ class CartSessionTest {
         assertFalse(model.state.value.isMutating)
     }
 
+    @Test
+    fun `guest draft is restored for review only after customer cart merge`() = runTest(dispatcher) {
+        val guestModel = model()
+        guest.complete(cart("guest"))
+        guestModel.configureGuestCouponDraft(true)
+        runCurrent()
+        guestModel.onCouponChange(" SAVE-۱۰ ")
+        guestModel.saveGuestCouponDraft()
+        runCurrent()
+        assertEquals("SAVE-۱۰", savedCoupons.value)
+        assertEquals("SAVE-۱۰", guestModel.state.value.guestCouponDraft)
+        assertEquals(0, couponCalls)
+
+        // Sign in while the draft remains in the persistent store.
+        login("A")
+        runCurrent()
+        assertNull(guestModel.state.value.guestCouponDraft)
+        assertEquals("", guestModel.state.value.couponCode)
+        assertEquals("SAVE-۱۰", savedCoupons.value)
+        account.complete(cart("A"))
+        runCurrent()
+        assertEquals("SAVE-۱۰", guestModel.state.value.couponCode)
+        assertNull(savedCoupons.value)
+        assertEquals(0, couponCalls)
+        guestModel.applyCoupon()
+        runCurrent()
+        assertEquals("SAVE-۱۰", lastAppliedCoupon)
+        assertEquals(1, couponCalls)
+        oldCoupon.complete(cart("A"))
+        runCurrent()
+    }
+
+    @Test
+    fun `browser fallback does not save or transfer guest coupons`() = runTest(dispatcher) {
+        val vm = model()
+        guest.complete(cart("guest"))
+        savedCoupons.value = "NATIVE-DRAFT"
+        vm.configureGuestCouponDraft(false)
+        runCurrent()
+        vm.onCouponChange("SHOULD-NOT-SAVE")
+        vm.saveGuestCouponDraft()
+        runCurrent()
+        assertNull(vm.state.value.guestCouponDraft)
+        assertEquals("NATIVE-DRAFT", savedCoupons.value)
+        assertEquals(0, couponCalls)
+    }
+
+    @Test
+    fun `leaving customer does not expose a populated coupon field to next customer`() = runTest(dispatcher) {
+        val vm = model()
+        vm.configureGuestCouponDraft(true)
+        savedCoupons.value = "GUEST-ONLY"
+        login("A")
+        account.complete(cart("A"))
+        runCurrent()
+        assertEquals("GUEST-ONLY", vm.state.value.couponCode)
+        sessions.signOut()
+        runCurrent()
+        account = CompletableDeferred<CartView>().apply { complete(cart("B")) }
+        login("B")
+        runCurrent()
+        assertEquals("", vm.state.value.couponCode)
+        assertEquals("B", vm.state.value.cart?.id)
+        assertEquals(0, couponCalls)
+    }
+
     private fun login(user: String) {
         sessions.establish(NativeSession(
             accessToken = AccessToken("access-token"),
@@ -119,6 +188,7 @@ class CartSessionTest {
             }
             override suspend fun applyCoupon(code: String): AppResult<CartOutcome> {
                 couponCalls++
+                lastAppliedCoupon = code
                 return AppResult.Success(CartOutcome.Updated(oldCoupon.await()))
             }
             override suspend fun set(variantId: String, quantity: Int): AppResult<CartOutcome> {
@@ -143,6 +213,14 @@ class CartSessionTest {
         object : CustomerCartShippingRepository {
             override suspend fun estimateShipping(owner: SessionIdentity, expectedLines: List<PublicEstimateRequest>, destination: DeliveryDestination) =
                 error("unexpected")
+        },
+        object : GuestCouponDraftStore {
+            override val draft = savedCoupons
+            override suspend fun write(code: String?, stillGuest: () -> Boolean) {
+                if (stillGuest()) savedCoupons.value = code
+            }
+            override suspend fun takeIfReady(stillOwnsCart: () -> Boolean): String? =
+                if (stillOwnsCart()) savedCoupons.value.also { savedCoupons.value = null } else null
         },
     )
 

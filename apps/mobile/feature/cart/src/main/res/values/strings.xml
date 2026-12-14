@@ -42,4 +42,7 @@
     <string name="cart_quantity_stock_changed">موجودی بعضی مدل‌ها تغییر کرده است. پیش از ادامهٔ خرید تعدادشان را اصلاح کنید.</string>
     <string name="cart_quantity_save">ثبت تعداد</string>
     <string name="cart_quantity_cancel">انصراف</string>
+    <string name="cart_coupon_save_draft">ذخیره برای بعد از ورود</string>
+    <string name="cart_coupon_draft_saved">کد %1$s ذخیره شد. بعد از ورود آن را بررسی و اعمال کنید.</string>
+    <string name="cart_coupon_clear_draft">حذف کد ذخیره‌شده</string>
 </resources>
