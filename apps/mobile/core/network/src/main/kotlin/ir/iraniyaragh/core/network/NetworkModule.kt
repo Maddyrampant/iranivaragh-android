@@ -156,7 +156,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun wishlistRepository(api: WishlistApi, json: Json): WishlistRepository = WishlistRepositoryImpl(api, json)
+    fun wishlistRepository(api: WishlistApi, json: Json, manager: SessionManager): WishlistRepository =
+        WishlistRepositoryImpl(api, json, manager)
 
     @Provides
     @Singleton

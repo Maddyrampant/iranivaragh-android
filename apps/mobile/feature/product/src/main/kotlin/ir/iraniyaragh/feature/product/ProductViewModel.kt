@@ -24,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,9 +91,10 @@ class ProductViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            sessionManager.sessionState.collect {
-                val slug = _state.value.detail?.product?.slug ?: return@collect
-                refreshWishlist(slug)
+            sessionManager.sessionState.collectLatest { owner ->
+                _state.update { it.copy(wishlisted = false, isWishlistBusy = false, wishlistError = null) }
+                val slug = _state.value.detail?.product?.slug ?: return@collectLatest
+                refreshWishlist(slug, owner)
             }
         }
     }
@@ -221,26 +223,28 @@ class ProductViewModel @Inject constructor(
         val state = _state.value
         val slug = state.detail?.product?.slug ?: return
         val enabled = !state.wishlisted
-        if (sessionManager.sessionState.value == null) {
+        val owner = sessionManager.sessionState.value
+        if (state.isWishlistBusy) return
+        fun stillCurrent() = sessionManager.sessionState.value == owner && _state.value.detail?.product?.slug == slug
+        if (owner == null) {
             viewModelScope.launch {
+                if (!stillCurrent()) return@launch
                 _state.update { it.copy(isWishlistBusy = true, wishlistError = null) }
                 guestWishlistStore.set(slug, enabled)
-                _state.update { it.copy(isWishlistBusy = false, wishlisted = enabled) }
+                if (stillCurrent()) _state.update { it.copy(isWishlistBusy = false, wishlisted = enabled) }
             }
             return
         }
+        _state.update { it.copy(isWishlistBusy = true, wishlistError = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isWishlistBusy = true, wishlistError = null) }
             val wasGuestWishlisted = guestWishlistStore.slugs.first().contains(slug)
-            when (
-                val result = wishlistRepository.set(
-                    slug = slug,
-                    enabled = enabled,
-                    idempotencyKey = UUID.randomUUID().toString(),
-                )
-            ) {
+            if (!stillCurrent()) return@launch
+            val result = wishlistRepository.set(owner, slug, enabled, UUID.randomUUID().toString())
+            if (!stillCurrent()) return@launch
+            when (result) {
                 is AppResult.Success -> {
                     if (wasGuestWishlisted) guestWishlistStore.set(slug, false)
+                    if (!stillCurrent()) return@launch
                     _state.update {
                         it.copy(
                             isWishlistBusy = false,
@@ -320,15 +324,21 @@ class ProductViewModel @Inject constructor(
         }
     }
 
-    private suspend fun refreshWishlist(slug: String) {
+    private suspend fun refreshWishlist(
+        slug: String,
+        owner: ir.iraniyaragh.core.model.SessionIdentity? = sessionManager.sessionState.value,
+    ) {
         val guestSlugs = guestWishlistStore.slugs.first()
-        if (sessionManager.sessionState.value == null) {
+        if (sessionManager.sessionState.value != owner) return
+        if (owner == null) {
             _state.update { state ->
                 if (state.detail?.product?.slug == slug) state.copy(wishlisted = slug in guestSlugs) else state
             }
             return
         }
-        when (val result = wishlistRepository.get()) {
+        val result = wishlistRepository.get(owner)
+        if (sessionManager.sessionState.value != owner) return
+        when (result) {
             is AppResult.Success -> _state.update { state ->
                 if (state.detail?.product?.slug == slug) {
                     state.copy(wishlisted = slug in guestSlugs || result.data.any { it.slug == slug })

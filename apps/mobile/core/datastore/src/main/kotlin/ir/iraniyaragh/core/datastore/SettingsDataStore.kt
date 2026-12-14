@@ -115,7 +115,10 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
         }
     }
 
-    suspend fun clearGuestWishlist() {
-        context.appDataStore.edit { it.remove(guestWishlistKey) }
+    suspend fun clearGuestWishlistIfUnchanged(expected: List<String>, ownsSession: () -> Boolean) {
+        context.appDataStore.edit { preferences ->
+            val current = preferences[guestWishlistKey].orEmpty().split('\n').filter(String::isNotBlank).distinct()
+            if (ownsSession() && current == expected) preferences.remove(guestWishlistKey)
+        }
     }
 }

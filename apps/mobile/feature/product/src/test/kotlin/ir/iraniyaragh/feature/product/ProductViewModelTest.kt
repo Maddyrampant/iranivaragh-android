@@ -472,7 +472,8 @@ class ProductViewModelTest {
             _slugs.value = if (enabled) next + slug else next
         }
 
-        override suspend fun clear() {
+        override suspend fun clearIfUnchanged(expected: List<String>, ownsSession: () -> Boolean) {
+            if (!ownsSession() || expected != current) return
             _slugs.value = emptyList()
         }
     }
