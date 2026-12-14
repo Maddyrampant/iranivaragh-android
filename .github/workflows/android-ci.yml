@@ -109,7 +109,7 @@ jobs:
       - run: bash scripts/ci-android-sdk.sh
       - name: Build unsigned and prove debug API override cannot reach Release
         run: |
-          ./gradlew --no-daemon --stacktrace --max-workers=3 -PapiBaseUrl=http://10.0.2.2:4000/api/v1/ \
+          bash scripts/ci-gradle-bootstrap-retry.sh ./gradlew --no-daemon --stacktrace --max-workers=3 -PapiBaseUrl=http://10.0.2.2:4000/api/v1/ \
             verifyApiBaseUrl verifyReleaseSecurity assembleRelease bundleRelease archiveReleaseMapping
           python3 scripts/ci-verify-android.py release
           sha256sum app/build/outputs/apk/release/*-unsigned.apk app/build/outputs/bundle/release/*.aab \

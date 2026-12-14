@@ -31,5 +31,5 @@ for key in window_animation_scale transition_animation_scale animator_duration_s
 done
 export ANDROID_SERIAL="$serial"
 # Never contact production accounts, send OTP, place an order or enable the production login route.
-./gradlew --no-daemon --stacktrace --max-workers=3 -PapiBaseUrl=http://10.0.2.2:4000/api/v1/ :app:connectedDebugAndroidTest
+bash scripts/ci-gradle-bootstrap-retry.sh ./gradlew --no-daemon --stacktrace --max-workers=3 -PapiBaseUrl=http://10.0.2.2:4000/api/v1/ :app:connectedDebugAndroidTest
 python3 scripts/ci-verify-android.py device

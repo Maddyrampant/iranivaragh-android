@@ -6,6 +6,7 @@ import unittest
 
 
 SCRIPT = pathlib.Path(__file__).with_name("ci-gradle-bootstrap-retry.sh")
+RATE_LIMIT = "Could not GET 'https://repo.maven.apache.org/maven2/org/example/1/test.jar'. Received status code 429 from server: Too Many Requests"
 MISSING = "could not resolve plugin artifact 'org.jetbrains.kotlin.plugin.compose:official-marker:2.4.21'"
 
 
@@ -20,6 +21,9 @@ class GradleBootstrapRetryTest(unittest.TestCase):
                 "count=$(wc -l < \"$CALLS\")\n"
                 "case \"$SCENARIO\" in\n"
                 "  fail-test) echo '> Task :app:testDebugUnitTest FAILED'; echo \"$MISSING\"; exit 7 ;;\n"
+                "  maven-recovered) if [ \"$count\" -eq 1 ]; then echo \"$RATE_LIMIT\"; exit 17; fi ;;\n"
+                "  maven-during-task) echo '> Task :app:connectedDebugAndroidTest FAILED'; echo \"$RATE_LIMIT\"; exit 19 ;;\n"
+                "  fake-maven) echo \"${RATE_LIMIT/repo.maven.apache.org/example.test}\"; exit 23 ;;\n"
                 "  other) echo 'could not resolve plugin artifact other.group'; exit 11 ;;\n"
                 "  failed-bootstrap) echo \"$MISSING\"; exit 13 ;;\n"
                 "  recovered) if [ \"$count\" -eq 1 ]; then echo \"$MISSING\"; exit 9; fi ;;\n"
@@ -31,7 +35,7 @@ class GradleBootstrapRetryTest(unittest.TestCase):
             sleep.write_text("#!/usr/bin/env bash\nexit 0\n")
             sleep.chmod(0o700)
             calls = temp / "calls"
-            env = dict(os.environ, PATH=f"{temp}:{os.environ['PATH']}", CALLS=str(calls), SCENARIO=mode, MISSING=MISSING)
+            env = dict(os.environ, PATH=f"{temp}:{os.environ['PATH']}", CALLS=str(calls), SCENARIO=mode, MISSING=MISSING, RATE_LIMIT=RATE_LIMIT)
             result = subprocess.run(
                 ["bash", str(SCRIPT.resolve()), str(stage), "--no-daemon", "testDebugUnitTest", "lintDebug", "assembleDebug"],
                 env=env, capture_output=True, text=True, timeout=10,
@@ -45,6 +49,21 @@ class GradleBootstrapRetryTest(unittest.TestCase):
             "--no-daemon testDebugUnitTest lintDebug assembleDebug",
             "--no-daemon testDebugUnitTest lintDebug assembleDebug --refresh-dependencies",
         ])
+
+    def test_maven_rate_limit_repeats_identical_tasks_without_refresh(self):
+        result, calls = self.run_scenario("maven-recovered")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(calls, ["--no-daemon testDebugUnitTest lintDebug assembleDebug"] * 2)
+
+    def test_rate_limit_after_starting_tasks_is_not_retried(self):
+        result, calls = self.run_scenario("maven-during-task")
+        self.assertEqual(result.returncode, 19)
+        self.assertEqual(len(calls), 1)
+
+    def test_unrelated_host_does_not_match(self):
+        result, calls = self.run_scenario("fake-maven")
+        self.assertEqual(result.returncode, 23)
+        self.assertEqual(len(calls), 1)
 
     def test_test_failure_never_retries(self):
         result, calls = self.run_scenario("fail-test")
