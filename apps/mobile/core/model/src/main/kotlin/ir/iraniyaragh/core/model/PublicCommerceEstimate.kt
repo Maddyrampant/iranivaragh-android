@@ -31,3 +31,13 @@ interface PublicCommerceEstimateRepository {
 
     suspend fun estimate(request: PublicEstimateRequest): AppResult<PublicLineEstimate>
 }
+
+
+/** Uses the signed customer's server-side cart, rather than an anonymous quote for matching lines. */
+interface CustomerCartShippingRepository {
+    suspend fun estimateShipping(
+        owner: SessionIdentity,
+        expectedLines: List<PublicEstimateRequest>,
+        destination: DeliveryDestination,
+    ): AppResult<BasketShippingEstimate>
+}

@@ -14,6 +14,7 @@ import ir.iraniyaragh.core.model.CatalogRepository
 import ir.iraniyaragh.core.model.CheckoutRepository
 import ir.iraniyaragh.core.model.CommerceAlertsRepository
 import ir.iraniyaragh.core.model.CreditRepository
+import ir.iraniyaragh.core.model.CustomerCartShippingRepository
 import ir.iraniyaragh.core.model.CustomerProfileRepository
 import ir.iraniyaragh.core.model.CustomerProjectsRepository
 import ir.iraniyaragh.core.model.CustomerTradeRepository
@@ -190,6 +191,14 @@ object NetworkModule {
     @Provides
     @Singleton
     fun cartApi(retrofit: Retrofit): CartApi = retrofit.create(CartApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customerCartShippingApi(retrofit: Retrofit): CustomerCartShippingApi = retrofit.create(CustomerCartShippingApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customerCartShippingRepository(impl: CustomerCartShippingRepositoryImpl): CustomerCartShippingRepository = impl
 
     @Provides
     @Singleton

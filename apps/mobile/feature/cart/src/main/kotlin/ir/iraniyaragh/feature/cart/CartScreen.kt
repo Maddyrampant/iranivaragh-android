@@ -47,14 +47,14 @@ fun CartRoute(
     val customer by viewModel.customerSession.collectAsStateWithLifecycle()
     val state = if (loaded.owner == customer) loaded else CartUiState(isLoading = true, owner = customer)
     val basket = state.cart?.lines.orEmpty().map { PublicEstimateRequest(it.variantId, it.quantity) }
-    val canEstimate = customer == null && state.cart?.promotion?.couponCode == null &&
+    val canEstimate = (customer != null || state.cart?.promotion?.couponCode == null) &&
         !state.isLoading && !state.isMutating && basket.isNotEmpty()
-    var estimateOpen by remember(basket, canEstimate) { mutableStateOf(false) }
+    var estimateOpen by remember(customer, basket, canEstimate) { mutableStateOf(false) }
     if (estimateOpen && canEstimate) {
         GuestShippingDialog(
             lines = basket,
             loadDestinations = viewModel::deliveryDestinations,
-            estimate = viewModel::estimateGuestShipping,
+            estimate = viewModel::estimateShipping,
             onDismiss = { estimateOpen = false },
         )
     }

@@ -140,6 +140,10 @@ class CartSessionTest {
                 error("unexpected")
             override suspend fun estimate(request: PublicEstimateRequest) = error("unexpected")
         },
+        object : CustomerCartShippingRepository {
+            override suspend fun estimateShipping(owner: SessionIdentity, expectedLines: List<PublicEstimateRequest>, destination: DeliveryDestination) =
+                error("unexpected")
+        },
     )
 
     private fun cart(owner: String, quantity: Int = 1): CartView {

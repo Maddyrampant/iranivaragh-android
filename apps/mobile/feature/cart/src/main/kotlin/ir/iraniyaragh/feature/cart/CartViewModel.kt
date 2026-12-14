@@ -12,6 +12,7 @@ import ir.iraniyaragh.core.model.CartRepository
 import ir.iraniyaragh.core.model.CartView
 import ir.iraniyaragh.core.model.BasketShippingEstimate
 import ir.iraniyaragh.core.model.CheckoutRepository
+import ir.iraniyaragh.core.model.CustomerCartShippingRepository
 import ir.iraniyaragh.core.model.DeliveryDestination
 import ir.iraniyaragh.core.model.PublicCommerceEstimateRepository
 import ir.iraniyaragh.core.model.PublicEstimateRequest
@@ -56,23 +57,26 @@ class CartViewModel @Inject constructor(
     private val sessionManager: SessionManager,
     private val checkoutRepository: CheckoutRepository,
     private val publicEstimates: PublicCommerceEstimateRepository,
+    private val customerShipping: CustomerCartShippingRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CartUiState(isLoading = true))
     val state: StateFlow<CartUiState> = _state.asStateFlow()
     val customerSession = sessionManager.sessionState
     suspend fun deliveryDestinations() = checkoutRepository.destinations()
 
-    suspend fun estimateGuestShipping(
+    suspend fun estimateShipping(
         lines: List<PublicEstimateRequest>,
         destination: DeliveryDestination,
     ): AppResult<BasketShippingEstimate> {
         val current = _state.value
-        fun stillCurrent() = customerSession.value == null && current.owner == null &&
+        val owner = customerSession.value
+        fun stillCurrent() = customerSession.value == owner && current.owner == owner &&
             _state.value === current && !current.isLoading && !current.isMutating &&
-            current.cart?.promotion?.couponCode == null &&
+            (owner != null || current.cart?.promotion?.couponCode == null) &&
             current.cart?.lines?.map { PublicEstimateRequest(it.variantId, it.quantity) } == lines
         if (!stillCurrent()) return AppResult.Failure(AppError(AppErrorKind.VALIDATION))
-        val result = publicEstimates.estimateShipping(lines, destination)
+        val result = if (owner == null) publicEstimates.estimateShipping(lines, destination)
+            else customerShipping.estimateShipping(owner, lines, destination)
         return if (stillCurrent()) result else AppResult.Failure(AppError(AppErrorKind.VALIDATION))
     }
 
