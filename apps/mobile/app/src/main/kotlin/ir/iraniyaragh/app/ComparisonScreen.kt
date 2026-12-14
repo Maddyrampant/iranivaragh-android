@@ -155,7 +155,7 @@ class ComparisonViewModel @Inject constructor(
     }
 
     private suspend fun addVariant(variantId: String): ComparisonCartResult {
-        if (cart.cart.value?.lines?.any { it.variantId == variantId } == true) {
+        if (cart.cachedCart()?.lines?.any { it.variantId == variantId } == true) {
             return ComparisonCartResult.AlreadyAdded
         }
         return when (val result = cart.add(variantId, 1)) {

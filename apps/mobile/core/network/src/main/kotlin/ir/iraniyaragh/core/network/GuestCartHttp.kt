@@ -45,6 +45,12 @@ class GuestCartCookieJar @Inject constructor() : CookieJar {
         cookies.keys.any { it in setOf(SECURE_TOKEN_COOKIE, TOKEN_COOKIE) }
     }
 
+    internal fun guestSessionSnapshot(): List<Cookie> = synchronized(lock) { cookies.values.toList() }
+
+    internal fun clearIfGuestSession(original: List<Cookie>) = synchronized(lock) {
+        if (cookies.values.toList() == original) cookies.clear()
+    }
+
     fun clear() = synchronized(lock) { cookies.clear() }
 }
 

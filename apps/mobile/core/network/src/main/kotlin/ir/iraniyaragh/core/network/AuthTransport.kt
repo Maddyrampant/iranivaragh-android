@@ -56,6 +56,8 @@ class AuthorizationInterceptor @Inject constructor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val auth = store.authorization()
+        val expected = request.tag(SessionIdentity::class.java)
+        if (expected != null && expected.generation != auth.generation) throw CartSessionChangedException()
         val metadata = request.tag(AuthRequestMetadata::class.java)
             ?: AuthRequestMetadata(
                 isPublicAuthEndpoint = request.url.encodedPath.isPublicAuthEndpoint(),

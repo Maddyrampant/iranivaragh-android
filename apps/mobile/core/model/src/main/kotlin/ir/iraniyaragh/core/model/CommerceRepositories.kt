@@ -41,7 +41,10 @@ interface PaymentHandoffLauncher {
 }
 
 interface CartRepository {
-    val cart: StateFlow<CartView?>
+    val cart: kotlinx.coroutines.flow.Flow<CartView?>
+
+    /** Reads only the most recent snapshot belonging to the current session. */
+    fun cachedCart(): CartView? = (cart as? StateFlow<CartView?>)?.value
 
     suspend fun get(): AppResult<CartView>
     suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome>

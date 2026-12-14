@@ -8,9 +8,22 @@ import ir.iraniyaragh.core.model.IdempotencyStore
 import ir.iraniyaragh.core.model.NativeSession
 import ir.iraniyaragh.core.model.ReconciliationScheduler
 import ir.iraniyaragh.core.model.RefreshToken
+import ir.iraniyaragh.core.network.dto.ApiEnvelope
+import ir.iraniyaragh.core.network.dto.CartDataDto
+import ir.iraniyaragh.core.network.dto.CartQuoteDto
+import ir.iraniyaragh.core.network.dto.CartViewDto
+import ir.iraniyaragh.core.network.dto.MoneyDto
 import ir.iraniyaragh.core.testing.FakeSessionManager
 import ir.iraniyaragh.core.testing.fakePrincipal
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import mockwebserver3.Dispatcher
+import mockwebserver3.RecordedRequest
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import mockwebserver3.MockResponse
@@ -43,7 +56,7 @@ class RepeatPurchaseRepositoryTest {
             val repo = repository(server)
             server.enqueue(MockResponse.Builder().code(503).build())
             assertTrue(repo.reorder("order-1") is AppResult.Failure)
-            assertNull(repo.cart.value)
+            assertNull(repo.cachedCart())
             val first = server.takeRequest()
             assertEquals("POST", first.method)
             assertEquals("/api/v1/cart/reorder/order-1", first.target)
@@ -55,7 +68,7 @@ class RepeatPurchaseRepositoryTest {
             val outcome = repo.reorder("order-1") as AppResult.Success
             assertEquals(8, outcome.data.version)
             assertEquals(2, outcome.data.lines.single().quantity)
-            assertEquals(outcome.data, repo.cart.value)
+            assertEquals(outcome.data, repo.cachedCart())
             val retry = server.takeRequest()
             assertEquals("local-fixture-key", first.headers["Idempotency-Key"])
             assertEquals(first.headers["Idempotency-Key"], retry.headers["Idempotency-Key"])
@@ -77,9 +90,59 @@ class RepeatPurchaseRepositoryTest {
         }
     }
 
-    private fun establish() = sessions.establish(NativeSession(
+    @Test fun previousAccountCartCannotBecomeTheCurrentSnapshot() = runTest {
+        MockWebServer().use { server ->
+            val oldRequest = CountDownLatch(1)
+            val releaseOld = CountDownLatch(1)
+            val number = AtomicInteger()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    assertEquals("/api/v1/cart", request.target)
+                    val cart = when (number.incrementAndGet()) {
+                        1 -> "owner-a"
+                        2 -> {
+                            oldRequest.countDown()
+                            check(releaseOld.await(10, TimeUnit.SECONDS))
+                            "late-owner-a"
+                        }
+                        3 -> "owner-b"
+                        else -> error("Unexpected cart request")
+                    }
+                    val zero = MoneyDto("0", "IRR")
+                    val quote = CartQuoteDto(zero, zero, zero, "IRR", "p1", "2026-12-14T00:00:00Z")
+                    val response = ApiEnvelope(CartDataDto(CartViewDto(cart, 1, emptyList(), quote)))
+                    return MockResponse.Builder().code(200).body(json.encodeToString(response)).build()
+                }
+            }
+            server.start()
+            establish()
+            val repo = repository(server)
+            val first = repo.get()
+            assertTrue(first.toString(), first is AppResult.Success)
+            assertEquals("owner-a", (first as AppResult.Success).data.id)
+            assertEquals("owner-a", repo.cachedCart()?.id)
+            val old = async(Dispatchers.IO) { repo.get() }
+            try {
+                assertTrue(withContext(Dispatchers.IO) { oldRequest.await(5, TimeUnit.SECONDS) })
+                sessions.signOut()
+                assertNull(repo.cachedCart())
+                establish("fixture-customer-b")
+                assertNull(repo.cachedCart())
+                val second = repo.get()
+                assertTrue(second.toString(), second is AppResult.Success)
+                assertEquals("owner-b", (second as AppResult.Success).data.id)
+            } finally {
+                releaseOld.countDown()
+            }
+            assertEquals("AUTH_SESSION_INVALID", (old.await() as AppResult.Failure).error.code)
+            assertEquals("owner-b", repo.cachedCart()?.id)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    private fun establish(user: String = "fixture-user") = sessions.establish(NativeSession(
         AccessToken("fixture-access-token"), RefreshToken("fixture-refresh-token"),
-        Instant.parse("2026-12-15T00:00:00Z"), fakePrincipal(),
+        Instant.parse("2026-12-15T00:00:00Z"), fakePrincipal().copy(userId = user),
     ))
 
     private fun repository(server: MockWebServer): CartRepositoryImpl {

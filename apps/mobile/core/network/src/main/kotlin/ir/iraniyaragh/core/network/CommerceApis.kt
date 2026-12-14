@@ -1,5 +1,6 @@
 package ir.iraniyaragh.core.network
 
+import ir.iraniyaragh.core.model.SessionIdentity
 import ir.iraniyaragh.core.network.dto.ApiEnvelope
 import ir.iraniyaragh.core.network.dto.CartDataDto
 import ir.iraniyaragh.core.network.dto.CartMergeDataDto
@@ -24,6 +25,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Tag
 
 interface GuestCartApi {
     @POST("guest-cart/session")
@@ -60,13 +62,14 @@ interface GuestCartApi {
 interface CartApi {
     @GET("cart")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
-    suspend fun get(): Response<ApiEnvelope<CartDataDto>>
+    suspend fun get(@Tag owner: SessionIdentity): Response<ApiEnvelope<CartDataDto>>
 
     @POST("cart/lines")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun add(
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: CartMutationRequestDto,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<CartDataDto>>
 
     @PUT("cart/lines/{variantId}")
@@ -75,6 +78,7 @@ interface CartApi {
         @Path("variantId", encoded = true) variantId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: CartMutationRequestDto,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<CartDataDto>>
 
     @DELETE("cart/lines/{variantId}")
@@ -82,6 +86,7 @@ interface CartApi {
     suspend fun remove(
         @Path("variantId", encoded = true) variantId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<CartDataDto>>
 
     @POST("cart/reorder/{orderId}")
@@ -89,20 +94,22 @@ interface CartApi {
     suspend fun reorder(
         @Path("orderId") orderId: String,
         @Header("Idempotency-Key") idempotencyKey: String,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<CartDataDto>>
 
     @PUT("cart/coupon")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
-    suspend fun applyCoupon(@Body body: CouponRequestDto): Response<ApiEnvelope<CartDataDto>>
+    suspend fun applyCoupon(@Body body: CouponRequestDto, @Tag owner: SessionIdentity): Response<ApiEnvelope<CartDataDto>>
 
     @DELETE("cart/coupon")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
-    suspend fun removeCoupon(): Response<ApiEnvelope<CartDataDto>>
+    suspend fun removeCoupon(@Tag owner: SessionIdentity): Response<ApiEnvelope<CartDataDto>>
 
     @POST("cart/merge-guest")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun mergeGuest(
         @Header("Idempotency-Key") idempotencyKey: String,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<CartMergeDataDto>>
 }
 

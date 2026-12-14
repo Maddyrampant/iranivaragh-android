@@ -13,6 +13,7 @@ import retrofit2.Response
 
 object ApiErrors {
     fun from(throwable: Throwable): AppError = when (throwable) {
+        is CartSessionChangedException -> AppError(AppErrorKind.UNAUTHORIZED, code = "AUTH_SESSION_INVALID")
         is SocketTimeoutException -> AppError(AppErrorKind.TIMEOUT, cause = throwable)
         is IOException -> AppError(AppErrorKind.OFFLINE, cause = throwable)
         is SerializationException -> AppError(AppErrorKind.VALIDATION, code = "AUTH_CONTRACT_VIOLATION", cause = throwable)

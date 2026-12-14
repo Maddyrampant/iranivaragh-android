@@ -7,6 +7,8 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
+internal class CartSessionChangedException : IOException("Customer session changed")
+
 class IdempotentRetryInterceptor @Inject constructor() : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
@@ -22,7 +24,7 @@ class IdempotentRetryInterceptor @Inject constructor() : Interceptor {
                 attempt++
                 Thread.sleep(RETRY_DELAY_MS * attempt)
             } catch (error: IOException) {
-                if (attempt >= MAX_ATTEMPTS - 1) throw error
+                if (error is CartSessionChangedException || attempt >= MAX_ATTEMPTS - 1) throw error
                 attempt++
                 Thread.sleep(RETRY_DELAY_MS * attempt)
             }
