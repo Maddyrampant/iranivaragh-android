@@ -78,10 +78,11 @@ fun PaymentResultRoute(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: PaymentResultViewModel = hiltViewModel()
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(orderId) { viewModel.load(orderId) }
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
+    val owner by viewModel.customer.collectAsStateWithLifecycle()
+    LaunchedEffect(orderId, owner) { viewModel.load(orderId) }
     PaymentResultScreen(
-        state = state,
+        state = if (loaded.owner == owner) loaded else PaymentResultUiState(isLoading = true, owner = owner),
         onReload = { viewModel.load(orderId) },
         onOrderClick = onOrderClick,
         onOrdersClick = onOrdersClick,

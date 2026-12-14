@@ -48,6 +48,8 @@ import ir.iraniyaragh.core.ui.LocalCompareActions
 import ir.iraniyaragh.core.ui.LocalPublicShippingCampaign
 import ir.iraniyaragh.core.ui.LocalProductCampaigns
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -352,6 +354,7 @@ private fun AppTopBar(
 fun AppNavHost(
     themePreference: ThemePreference = ThemePreference.SYSTEM,
     onThemePreferenceChange: (ThemePreference) -> Unit = {},
+    paymentReturns: Flow<String> = emptyFlow(),
 ) {
     var showThemeSettings by remember { mutableStateOf(false) }
     if (showThemeSettings) {
@@ -422,9 +425,10 @@ fun AppNavHost(
         }
     }
 
-    LaunchedEffect(Unit) {
-        PaymentReturnHandler.returns.collect { orderId ->
-            backStack.add(AppRoute.PaymentResult(orderId))
+    LaunchedEffect(paymentReturns, backStack) {
+        paymentReturns.collect { orderId ->
+            val route = AppRoute.PaymentResult(orderId)
+            if (backStack.lastOrNull() != route) backStack.add(route)
         }
     }
 

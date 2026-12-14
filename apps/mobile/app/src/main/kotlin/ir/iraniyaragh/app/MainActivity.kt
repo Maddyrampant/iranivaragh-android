@@ -22,6 +22,7 @@ import ir.iraniyaragh.core.designsystem.IraniyaraghTheme
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsDataStore: SettingsDataStore
+    private val paymentReturns = PaymentReturnInbox()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -43,6 +44,7 @@ class MainActivity : ComponentActivity() {
             IraniyaraghTheme(darkTheme = dark) {
                 AppNavHost(
                     themePreference = mode,
+                    paymentReturns = paymentReturns.returns,
                     onThemePreferenceChange = { preference ->
                         scope.launch { settingsDataStore.setThemeMode(preference.stored) }
                     },
@@ -58,6 +60,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleReturn(intent: Intent) {
-        PaymentReturnLink.parse(intent.data)?.let(PaymentReturnHandler::publish)
+        if (intent.action == Intent.ACTION_VIEW) paymentReturns.accept(intent.dataString)
     }
 }

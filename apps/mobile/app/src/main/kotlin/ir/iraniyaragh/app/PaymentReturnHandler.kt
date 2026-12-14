@@ -1,14 +1,14 @@
 package ir.iraniyaragh.app
 
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 
-object PaymentReturnHandler {
-    private val _returns = MutableSharedFlow<String>(extraBufferCapacity = 1)
-    val returns: SharedFlow<String> = _returns.asSharedFlow()
+/** An activity-scoped handoff holds the latest return until navigation starts on cold launch. */
+internal class PaymentReturnInbox {
+    private val pending = Channel<String>(Channel.CONFLATED)
+    val returns = pending.receiveAsFlow()
 
-    fun publish(orderId: String) {
-        _returns.tryEmit(orderId)
+    fun accept(link: String?) {
+        PaymentReturnLink.parse(link)?.let { pending.trySend(it) }
     }
 }
