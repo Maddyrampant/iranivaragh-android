@@ -93,7 +93,20 @@ data class CheckoutAddressDto(
     val postalCode: String,
     val recipient: String,
     val mobile: String,
+    val destination: DeliveryDestinationDto? = null,
 )
+
+@Serializable
+data class DeliveryDestinationDto(val version: Int, val provinceId: String, val cityId: String)
+
+@Serializable
+data class DeliveryCityDto(val id: String, val name: String, val county: String? = null)
+
+@Serializable
+data class DeliveryProvinceDto(val id: String, val code: String, val name: String, val cities: List<DeliveryCityDto>)
+
+@Serializable
+data class DeliveryGeographyDto(val version: Int, val provinces: List<DeliveryProvinceDto>)
 
 @Serializable
 data class CheckoutRequestDto(
@@ -117,6 +130,7 @@ data class ShippingQuoteDto(
     val pricePolicyRevision: String,
     val cartVersion: Int,
     val expiresAt: String,
+    val shippingDiscount: MoneyDto? = null,
 )
 
 @Serializable

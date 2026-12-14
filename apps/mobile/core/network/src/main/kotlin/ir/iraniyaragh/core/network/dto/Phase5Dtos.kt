@@ -460,6 +460,9 @@ data class DoorOrderDto(
 data class DoorOrderDataDto(val order: DoorOrderDto)
 
 @Serializable
+data class DoorAttachmentDataDto(val attachment: DoorAttachmentDto)
+
+@Serializable
 data class DoorOrderListDto(
     val items: List<DoorOrderDto> = emptyList(),
     val count: Int = 0,

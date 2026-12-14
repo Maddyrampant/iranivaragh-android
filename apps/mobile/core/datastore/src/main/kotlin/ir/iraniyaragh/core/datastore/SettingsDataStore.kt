@@ -27,6 +27,45 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
     private val notificationsKey = booleanPreferencesKey("notifications_enabled")
     private val searchHistoryKey = stringPreferencesKey("search_history")
     private val guestWishlistKey = stringPreferencesKey("guest_wishlist_slugs")
+    private val guestCouponKey = stringPreferencesKey("guest_coupon_draft")
+    private val comparisonKey = stringPreferencesKey("product_comparison_slugs")
+
+    val comparisonSlugs: Flow<List<String>> = context.appDataStore.data.map { preferences ->
+        comparisonSelection(preferences[comparisonKey])
+    }
+
+    suspend fun toggleComparison(slug: String): Boolean {
+        if (!validComparisonSlug(slug)) return false
+        var accepted = false
+        context.appDataStore.edit { preferences ->
+            val current = comparisonSelection(preferences[comparisonKey])
+            val next = when {
+                slug in current -> current - slug
+                current.size < 4 -> current + slug
+                else -> return@edit
+            }
+            accepted = true
+            preferences[comparisonKey] = next.joinToString("\n")
+        }
+        return accepted
+    }
+
+    suspend fun removeComparison(slug: String) {
+        context.appDataStore.edit { preferences ->
+            preferences[comparisonKey] = (comparisonSelection(preferences[comparisonKey]) - slug).joinToString("\n")
+        }
+    }
+
+    suspend fun clearComparison() {
+        context.appDataStore.edit { it.remove(comparisonKey) }
+    }
+
+    private fun comparisonSelection(raw: String?): List<String> =
+        raw.orEmpty().lineSequence().filter(::validComparisonSlug).distinct().take(4).toList()
+
+    private fun validComparisonSlug(slug: String): Boolean =
+        slug.length in 1..250 && slug.matches(Regex("[\\p{L}\\p{N}]+(?:-[\\p{L}\\p{N}]+)*"))
+
 
     val settings: Flow<AppSettings> = context.appDataStore.data.map { preferences ->
         AppSettings(
@@ -60,6 +99,25 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
         context.appDataStore.edit { it.remove(searchHistoryKey) }
     }
 
+    val guestCouponDraft: Flow<String?> = context.appDataStore.data.map { it[guestCouponKey] }
+
+    suspend fun writeGuestCouponDraft(code: String?, stillGuest: () -> Boolean) {
+        context.appDataStore.edit { preferences ->
+            if (stillGuest()) {
+                if (code == null) preferences.remove(guestCouponKey)
+                else preferences[guestCouponKey] = code
+            }
+        }
+    }
+
+    suspend fun takeGuestCouponDraft(stillOwnsCart: () -> Boolean): String? {
+        var draft: String? = null
+        context.appDataStore.edit { preferences ->
+            if (stillOwnsCart()) draft = preferences.remove(guestCouponKey)
+        }
+        return draft
+    }
+
     val guestWishlistSlugs: Flow<List<String>> = context.appDataStore.data.map { preferences ->
         preferences[guestWishlistKey].orEmpty().split('\n').filter(String::isNotBlank).distinct()
     }
@@ -77,7 +135,10 @@ class SettingsDataStore @Inject constructor(@ApplicationContext private val cont
         }
     }
 
-    suspend fun clearGuestWishlist() {
-        context.appDataStore.edit { it.remove(guestWishlistKey) }
+    suspend fun clearGuestWishlistIfUnchanged(expected: List<String>, ownsSession: () -> Boolean) {
+        context.appDataStore.edit { preferences ->
+            val current = preferences[guestWishlistKey].orEmpty().split('\n').filter(String::isNotBlank).distinct()
+            if (ownsSession() && current == expected) preferences.remove(guestWishlistKey)
+        }
     }
 }

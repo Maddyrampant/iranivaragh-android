@@ -22,6 +22,23 @@ import java.math.BigInteger
 
 class CommerceMappersTest {
     @Test
+    fun `checkout address keeps versioned destination in both directions`() {
+        val destination = ir.iraniyaragh.core.network.dto.DeliveryDestinationDto(9, "province-1", "city-2")
+        val dto = CheckoutAddressDto("TEH", "Tehran", "Address", "1234567890", "Recipient", "+989120000000", destination)
+        assertEquals(destination, dto.toDomain().toDto().destination)
+        assertNull(dto.copy(destination = null).toDomain().toDto().destination)
+    }
+
+    @Test
+    fun `destinations with duplicate city IDs are rejected`() {
+        val city = ir.iraniyaragh.core.network.dto.DeliveryCityDto("city-1", "Tehran")
+        val province = ir.iraniyaragh.core.network.dto.DeliveryProvinceDto("p1", "TEH", "Tehran", listOf(city, city))
+        assertNull(ir.iraniyaragh.core.network.dto.DeliveryGeographyDto(2, listOf(province)).toDomainOrNull())
+        val valid = ir.iraniyaragh.core.network.dto.DeliveryGeographyDto(2, listOf(province.copy(cities = listOf(city))))
+        assertEquals("city-1", valid.toDomainOrNull()?.provinces?.single()?.cities?.single()?.id)
+    }
+
+    @Test
     fun `money mapper accepts integer IRR and rejects invalid values`() {
         val valid = MoneyDto("123450").toDomainOrNull()
         assertEquals(BigInteger("123450"), valid?.amount)

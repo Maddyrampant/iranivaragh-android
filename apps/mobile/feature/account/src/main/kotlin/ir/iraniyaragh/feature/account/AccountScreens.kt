@@ -28,6 +28,8 @@ import ir.iraniyaragh.core.designsystem.ErrorRow
 import ir.iraniyaragh.core.designsystem.LoadingRow
 import ir.iraniyaragh.core.designsystem.PriceText
 import ir.iraniyaragh.core.designsystem.SectionHeader
+import ir.iraniyaragh.core.model.CommerceAlertDestination
+import ir.iraniyaragh.core.model.commerceDestination
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.core.designsystem.errorLabel
 import java.math.BigInteger
@@ -36,6 +38,9 @@ import java.math.BigInteger
 fun AccountServicesRoute(
     onNotificationsClick: () -> Unit,
     onCreditClick: () -> Unit,
+    onLoyaltyClick: () -> Unit,
+    onProjectsClick: () -> Unit,
+    onTradeClick: () -> Unit,
     onInvoicesClick: () -> Unit,
     onDoorsClick: () -> Unit,
     onBlogClick: () -> Unit,
@@ -48,6 +53,9 @@ fun AccountServicesRoute(
         onReload = viewModel::load,
         onNotificationsClick = onNotificationsClick,
         onCreditClick = onCreditClick,
+        onLoyaltyClick = onLoyaltyClick,
+        onProjectsClick = onProjectsClick,
+        onTradeClick = onTradeClick,
         onInvoicesClick = onInvoicesClick,
         onDoorsClick = onDoorsClick,
         onBlogClick = onBlogClick,
@@ -56,15 +64,35 @@ fun AccountServicesRoute(
 }
 
 @Composable
-fun NotificationsRoute(modifier: Modifier = Modifier) {
+fun NotificationsRoute(
+    modifier: Modifier = Modifier,
+    onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
+    onSignIn: () -> Unit = {},
+) {
     val viewModel: NotificationsViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val identity by viewModel.identity.collectAsStateWithLifecycle()
+    if (identity == null) {
+        val scale = designScale()
+        Column(modifier.padding(scale.contentPadding), verticalArrangement = Arrangement.spacedBy(scale.spaceMd)) {
+            Text(stringResource(R.string.notifications_sign_in_hint))
+            Button(onClick = onSignIn) { Text(stringResource(R.string.loyalty_sign_in)) }
+        }
+        return
+    }
+    val visible = if (state.identity == identity) state else NotificationsUiState(identity = identity, isLoading = true)
     NotificationsScreen(
-        state = state,
-        onReload = { viewModel.load() },
+        state = visible,
+        onReload = viewModel::load,
         onMarkAllRead = viewModel::markAllRead,
         onSetRead = viewModel::setRead,
+        onLoadMore = viewModel::loadMore,
         modifier = modifier,
+        onOpenCommerceAlert = onOpenCommerceAlert,
+        inboxSettings = {
+            CartCommerceReminderControls()
+            InboxCampaignConsentControls()
+        },
     )
 }
 
@@ -103,9 +131,27 @@ fun InvoiceDetailRoute(
 ) {
     val viewModel: InvoicesViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val chooserTitle = stringResource(R.string.invoices_open_pdf)
     LaunchedEffect(invoiceId) {
         viewModel.loadDetail(invoiceId)
         viewModel.refreshPdf(invoiceId)
+    }
+    LaunchedEffect(state.pdfArtifact?.sha256, state.pdfArtifact?.documentId) {
+        val artifact = state.pdfArtifact ?: return@LaunchedEffect
+        val dir = java.io.File(context.cacheDir, "invoice-pdfs").apply { mkdirs() }
+        val file = java.io.File(dir, artifact.fileName)
+        file.writeBytes(artifact.bytes)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val viewIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/pdf")
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = android.content.Intent.createChooser(viewIntent, chooserTitle).apply {
+            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching { context.startActivity(chooser) }
+        viewModel.consumePdfArtifact()
     }
     InvoiceDetailScreen(
         state = state,
@@ -113,7 +159,7 @@ fun InvoiceDetailRoute(
             viewModel.loadDetail(invoiceId)
             viewModel.refreshPdf(invoiceId)
         },
-        onRequestPdf = { viewModel.requestPdf(invoiceId) },
+        onRequestPdf = { viewModel.requestAndDownloadPdf(invoiceId, state.detail?.number ?: invoiceId) },
         onRefreshPdf = { viewModel.refreshPdf(invoiceId) },
         onBack = onBack,
         modifier = modifier,
@@ -126,6 +172,9 @@ fun AccountServicesScreen(
     onReload: () -> Unit,
     onNotificationsClick: () -> Unit,
     onCreditClick: () -> Unit,
+    onLoyaltyClick: () -> Unit,
+    onProjectsClick: () -> Unit,
+    onTradeClick: () -> Unit,
     onInvoicesClick: () -> Unit,
     onDoorsClick: () -> Unit,
     onBlogClick: () -> Unit,
@@ -178,6 +227,15 @@ fun AccountServicesScreen(
         OutlinedButton(onClick = onCreditClick, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.account_credit))
         }
+        OutlinedButton(onClick = onLoyaltyClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.loyalty_title))
+        }
+        OutlinedButton(onClick = onProjectsClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.projects_title))
+        }
+        OutlinedButton(onClick = onTradeClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.trade_title))
+        }
         OutlinedButton(onClick = onInvoicesClick, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.account_invoices))
         }
@@ -197,6 +255,9 @@ fun NotificationsScreen(
     onMarkAllRead: () -> Unit,
     onSetRead: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCommerceAlert: (CommerceAlertDestination) -> Unit = {},
+    inboxSettings: @Composable () -> Unit = {},
+    onLoadMore: () -> Unit = {},
 ) {
     val scale = designScale()
     Column(
@@ -219,6 +280,7 @@ fun NotificationsScreen(
         ) {
             Text(stringResource(R.string.notifications_mark_all))
         }
+        inboxSettings()
         val items = state.page?.items.orEmpty()
         if (items.isEmpty() && !state.isLoading && state.error == null) {
             EmptyState(
@@ -239,14 +301,28 @@ fun NotificationsScreen(
                         ) {
                             Text(item.title, style = MaterialTheme.typography.titleMedium)
                             Text(item.body)
+                            item.commerceDestination()?.let { destination ->
+                                OutlinedButton(onClick = {
+                                    if (!item.read) onSetRead(item.id, true)
+                                    onOpenCommerceAlert(destination)
+                                }) {
+                                    Text(stringResource(R.string.alert_open_related))
+                                }
+                            }
                             Text(Persian.toPersianDigits(item.createdAt), style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
                                 onClick = { onSetRead(item.id, !item.read) },
-                                enabled = !state.isActing,
+                                enabled = !state.isActing && !state.isLoading,
                             ) {
                                 Text(stringResource(if (item.read) R.string.notifications_unread_action else R.string.notifications_read))
                             }
                         }
+                    }
+                }
+                if (state.page?.nextCursor != null) item {
+                    OutlinedButton(onClick = onLoadMore, enabled = !state.isLoading && !state.isActing,
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.notifications_older))
                     }
                 }
             }
@@ -421,6 +497,8 @@ fun InvoiceDetailScreen(
             amount(detail.total)?.let { PriceText(amount = it, emphasized = true) }
         }
         state.pdf?.let { Text(stringResource(R.string.invoices_pdf_status, Persian.toPersianDigits(it.status))) }
+        state.pdfMessage?.let { Text(stringResource(it)) }
+
         Row(horizontalArrangement = Arrangement.spacedBy(scale.spaceSm)) {
             OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.invoices_back))
@@ -428,14 +506,14 @@ fun InvoiceDetailScreen(
             OutlinedButton(
                 onClick = onRefreshPdf,
                 modifier = Modifier.weight(1f),
-                enabled = !state.isActing,
+                enabled = !state.isActing && !state.isDownloadingPdf,
             ) {
                 Text(stringResource(ir.iraniyaragh.core.designsystem.R.string.action_retry))
             }
             Button(
                 onClick = onRequestPdf,
                 modifier = Modifier.weight(1f),
-                enabled = !state.isActing,
+                enabled = !state.isActing && !state.isDownloadingPdf,
             ) {
                 Text(stringResource(R.string.invoices_request_pdf))
             }

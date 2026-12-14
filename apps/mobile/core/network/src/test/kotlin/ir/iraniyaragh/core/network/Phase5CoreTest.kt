@@ -28,6 +28,8 @@ import ir.iraniyaragh.core.network.dto.ReviewEligibilityDto
 import ir.iraniyaragh.core.network.dto.ReviewPageDto
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -170,6 +172,8 @@ class Phase5CoreTest {
                 ) = throw AssertionError()
 
                 override suspend fun message(id: String, idempotencyKey: String, body: DoorMessageRequestDto) = throw AssertionError()
+                override suspend fun uploadFile(id: String, file: okhttp3.MultipartBody.Part) = throw AssertionError()
+                override suspend fun downloadFile(id: String, fileId: String) = throw AssertionError()
                 override suspend fun initiatePayment(id: String, idempotencyKey: String): Response<ApiEnvelope<PaymentInitiationDataDto>> = throw AssertionError()
             },
             json = json,
@@ -179,5 +183,60 @@ class Phase5CoreTest {
 
         assertTrue(result is AppResult.Failure)
         assertEquals(AppErrorKind.VALIDATION, (result as AppResult.Failure).error.kind)
+    }
+
+    @Test
+    fun `invoice download maps content disposition and verifies sha256`() = runTest {
+        val body = "pdf-bytes".toByteArray()
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
+        val api = object : InvoiceApi {
+            override suspend fun list(offset: Int, limit: Int) = error("unused")
+            override suspend fun detail(id: String) = error("unused")
+            override suspend fun requestPdf(id: String, idempotencyKey: String) = error("unused")
+            override suspend fun pdfStatus(id: String) = error("unused")
+            override suspend fun downloadPdf(id: String): Response<okhttp3.ResponseBody> = Response.success(
+                okhttp3.ResponseBody.Companion.create("application/pdf".toMediaType(), body),
+                okhttp3.Headers.headersOf(
+                    "Content-Disposition", "attachment; filename=\"iranyaragh-invoice-INV-1.pdf\"",
+                    "X-Content-SHA256", sha,
+                ),
+            )
+        }
+        val repo = InvoiceRepositoryImpl(api, Json { ignoreUnknownKeys = true })
+        val result = repo.downloadPdf("inv-1", "INV-1") as AppResult.Success
+
+        assertEquals("iranyaragh-invoice-INV-1.pdf", result.data.fileName)
+        assertEquals("pdf-bytes", String(result.data.bytes))
+        assertEquals(sha, result.data.sha256)
+    }
+
+    @Test
+    fun `invoice download rejects digest mismatch and empty bytes`() = runTest {
+        val badApi = object : InvoiceApi {
+            override suspend fun list(offset: Int, limit: Int) = error("unused")
+            override suspend fun detail(id: String) = error("unused")
+            override suspend fun requestPdf(id: String, idempotencyKey: String) = error("unused")
+            override suspend fun pdfStatus(id: String) = error("unused")
+            override suspend fun downloadPdf(id: String): Response<okhttp3.ResponseBody> = Response.success(
+                okhttp3.ResponseBody.Companion.create("application/pdf".toMediaType(), "pdf".toByteArray()),
+                okhttp3.Headers.headersOf("X-Content-SHA256", "deadbeef"),
+            )
+        }
+        val bad = InvoiceRepositoryImpl(badApi, Json { ignoreUnknownKeys = true }).downloadPdf("inv-1", "INV-1")
+        assertTrue(bad is AppResult.Failure)
+        assertEquals("INVOICE_PDF_DIGEST_MISMATCH", (bad as AppResult.Failure).error.code)
+
+        val emptyApi = object : InvoiceApi {
+            override suspend fun list(offset: Int, limit: Int) = error("unused")
+            override suspend fun detail(id: String) = error("unused")
+            override suspend fun requestPdf(id: String, idempotencyKey: String) = error("unused")
+            override suspend fun pdfStatus(id: String) = error("unused")
+            override suspend fun downloadPdf(id: String): Response<okhttp3.ResponseBody> = Response.success(
+                okhttp3.ResponseBody.Companion.create("application/pdf".toMediaType(), byteArrayOf()),
+            )
+        }
+        val empty = InvoiceRepositoryImpl(emptyApi, Json { ignoreUnknownKeys = true }).downloadPdf("inv-1", "INV-1")
+        assertTrue(empty is AppResult.Failure)
+        assertEquals("INVOICE_PDF_EMPTY", (empty as AppResult.Failure).error.code)
     }
 }

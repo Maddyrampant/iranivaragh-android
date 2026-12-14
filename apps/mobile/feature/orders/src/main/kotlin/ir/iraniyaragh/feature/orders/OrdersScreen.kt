@@ -1,5 +1,7 @@
 package ir.iraniyaragh.feature.orders
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +53,7 @@ fun OrderDetailRoute(
     orderId: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCart: () -> Unit,
 ) {
     val viewModel: OrderDetailViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -62,6 +65,8 @@ fun OrderDetailRoute(
         onReload = { viewModel.load(orderId) },
         onBack = onBack,
         modifier = modifier,
+        onReorder = viewModel::reorder,
+        onOpenCart = onOpenCart,
     )
 }
 
@@ -73,10 +78,11 @@ fun PaymentResultRoute(
     modifier: Modifier = Modifier,
 ) {
     val viewModel: PaymentResultViewModel = hiltViewModel()
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(orderId) { viewModel.load(orderId) }
+    val loaded by viewModel.state.collectAsStateWithLifecycle()
+    val owner by viewModel.customer.collectAsStateWithLifecycle()
+    LaunchedEffect(orderId, owner) { viewModel.load(orderId) }
     PaymentResultScreen(
-        state = state,
+        state = if (loaded.owner == owner) loaded else PaymentResultUiState(isLoading = true, owner = owner),
         onReload = { viewModel.load(orderId) },
         onOrderClick = onOrderClick,
         onOrdersClick = onOrdersClick,
@@ -157,11 +163,14 @@ fun OrderDetailScreen(
     onReload: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onReorder: () -> Unit = {},
+    onOpenCart: () -> Unit = {},
 ) {
     val scale = designScale()
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(scale.contentPadding),
         verticalArrangement = Arrangement.spacedBy(scale.spaceMd),
     ) {
@@ -200,6 +209,35 @@ fun OrderDetailScreen(
                     SectionHeader(title = stringResource(R.string.order_items))
                     detail.items.forEach { item ->
                         Text("${item.productTitle} × ${Persian.toPersianDigits(item.quantity.toString())}")
+                    }
+                }
+            }
+        }
+        if (isEligibleForReorder(state.detail)) {
+            Text(stringResource(R.string.order_reorder_terms))
+            if (state.reorderConfirmed) {
+                Text(stringResource(R.string.order_reorder_confirmed), color = MaterialTheme.colorScheme.primary)
+                OutlinedButton(onClick = onOpenCart, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.order_reorder_open_cart))
+                }
+            } else {
+                val needsCartReview = state.reorderError?.code == "REORDER_REVIEW_CART"
+                state.reorderError?.let {
+                    val message = if (needsCartReview) stringResource(R.string.order_reorder_review_cart)
+                    else errorLabel(it, stringResource(R.string.order_reorder_error))
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                }
+                if (needsCartReview) {
+                    OutlinedButton(onClick = onOpenCart, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.order_reorder_open_cart))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onReorder,
+                        enabled = !state.isLoading && !state.isActing && !state.isReordering,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(if (state.isReordering) R.string.order_reorder_pending else R.string.order_reorder))
                     }
                 }
             }

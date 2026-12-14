@@ -6,6 +6,7 @@ import ir.iraniyaragh.core.network.dto.BlogPostResultDto
 import ir.iraniyaragh.core.network.dto.ContactsDto
 import ir.iraniyaragh.core.network.dto.CreditReturnListDto
 import ir.iraniyaragh.core.network.dto.CreditStatementDto
+import ir.iraniyaragh.core.network.dto.DoorAttachmentDataDto
 import ir.iraniyaragh.core.network.dto.DoorCatalogDto
 import ir.iraniyaragh.core.network.dto.DoorDraftRequestDto
 import ir.iraniyaragh.core.network.dto.DoorMessageRequestDto
@@ -32,8 +33,10 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Headers
+import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -97,6 +100,10 @@ interface InvoiceApi {
     @GET("customers/me/invoices/{id}/pdf")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun pdfStatus(@Path("id", encoded = true) id: String): Response<ApiEnvelope<InvoicePdfDto>>
+
+    @GET("customers/me/invoices/{id}/pdf/artifact")
+    @Headers("Cache-Control: no-store", "Pragma: no-cache")
+    suspend fun downloadPdf(@Path("id", encoded = true) id: String): Response<okhttp3.ResponseBody>
 }
 
 interface BlogApi {
@@ -237,6 +244,22 @@ interface DoorApi {
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: DoorMessageRequestDto,
     ): Response<ApiEnvelope<DoorOrderDataDto>>
+
+    @Multipart
+    @POST("custom-door-orders/{id}/files")
+    @Headers("Cache-Control: no-store", "Pragma: no-cache")
+    suspend fun uploadFile(
+        @Path("id") id: String,
+        @Part file: okhttp3.MultipartBody.Part,
+    ): Response<ApiEnvelope<DoorAttachmentDataDto>>
+
+    @retrofit2.http.Streaming
+    @GET("custom-door-orders/{id}/files/{fileId}")
+    @Headers("Cache-Control: no-store", "Pragma: no-cache")
+    suspend fun downloadFile(
+        @Path("id") id: String,
+        @Path("fileId") fileId: String,
+    ): Response<okhttp3.ResponseBody>
 
     @POST("custom-door-orders/{id}/payment")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")

@@ -9,26 +9,37 @@ import ir.iraniyaragh.core.database.CatalogDao
 import ir.iraniyaragh.core.model.AuthRepository
 import ir.iraniyaragh.core.model.BlogRepository
 import ir.iraniyaragh.core.model.CartRepository
+import ir.iraniyaragh.core.model.CartReorderRepository
 import ir.iraniyaragh.core.model.CatalogRepository
 import ir.iraniyaragh.core.model.CheckoutRepository
+import ir.iraniyaragh.core.model.CommerceAlertsRepository
 import ir.iraniyaragh.core.model.CreditRepository
+import ir.iraniyaragh.core.model.CustomerCartShippingRepository
 import ir.iraniyaragh.core.model.CustomerProfileRepository
+import ir.iraniyaragh.core.model.CustomerProjectsRepository
+import ir.iraniyaragh.core.model.CustomerTradeRepository
 import ir.iraniyaragh.core.model.DoorRepository
 import ir.iraniyaragh.core.model.IdempotencyStore
 import ir.iraniyaragh.core.model.InvoiceRepository
+import ir.iraniyaragh.core.model.LoyaltyRepository
 import ir.iraniyaragh.core.model.NotificationRepository
 import ir.iraniyaragh.core.model.OrderRepository
 import ir.iraniyaragh.core.model.PaymentHandoffLauncher
 import ir.iraniyaragh.core.model.PaymentRepository
+import ir.iraniyaragh.core.model.PublicCommerceEstimateRepository
+import ir.iraniyaragh.core.model.PublicShippingCampaignRepository
+import ir.iraniyaragh.core.model.ProductComplementsRepository
 import ir.iraniyaragh.core.model.PendingOperationReconciler
 import ir.iraniyaragh.core.model.ReconciliationScheduler
 import ir.iraniyaragh.core.model.ReviewRepository
 import ir.iraniyaragh.core.model.SessionEventBus
 import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.model.SupportRepository
+import ir.iraniyaragh.core.model.TradeQuickOrderRepository
 import ir.iraniyaragh.core.model.WishlistRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import okhttp3.CookieJar
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -145,7 +156,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun wishlistRepository(api: WishlistApi, json: Json): WishlistRepository = WishlistRepositoryImpl(api, json)
+    fun wishlistRepository(api: WishlistApi, json: Json, manager: SessionManager): WishlistRepository =
+        WishlistRepositoryImpl(api, json, manager)
 
     @Provides
     @Singleton
@@ -183,6 +195,44 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun customerCartShippingApi(retrofit: Retrofit): CustomerCartShippingApi = retrofit.create(CustomerCartShippingApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customerCartShippingRepository(impl: CustomerCartShippingRepositoryImpl): CustomerCartShippingRepository = impl
+
+    @Provides
+    @Singleton
+    fun publicEstimateApi(@Named("public") retrofit: Retrofit): PublicCommerceEstimateApi =
+        retrofit.create(PublicCommerceEstimateApi::class.java)
+
+    @Provides
+    @Singleton
+    fun publicEstimateRepository(impl: PublicCommerceEstimateRepositoryImpl): PublicCommerceEstimateRepository = impl
+
+    @Provides
+    @Singleton
+    fun publicCampaignApi(@Named("public") retrofit: Retrofit, @Named("public") http: OkHttpClient): PublicCampaignApi =
+        retrofit.newBuilder()
+            .client(http.newBuilder().cookieJar(CookieJar.NO_COOKIES).build())
+            .build()
+            .create(PublicCampaignApi::class.java)
+
+    @Provides
+    @Singleton
+    fun publicShippingCampaignRepository(impl: PublicShippingCampaignRepositoryImpl): PublicShippingCampaignRepository = impl
+
+    @Provides
+    @Singleton
+    fun productComplementsApi(@Named("public") retrofit: Retrofit): ProductComplementsApi =
+        retrofit.create(ProductComplementsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun productComplementsRepository(impl: ProductComplementsRepositoryImpl): ProductComplementsRepository = impl
+
+    @Provides
+    @Singleton
     fun checkoutApi(retrofit: Retrofit): CheckoutApi = retrofit.create(CheckoutApi::class.java)
 
     @Provides
@@ -215,6 +265,10 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    fun cartReorderRepository(impl: CartRepositoryImpl): CartReorderRepository = impl
+
+    @Provides
+    @Singleton
     fun checkoutRepository(impl: CheckoutRepositoryImpl): CheckoutRepository = impl
 
     @Provides
@@ -232,6 +286,47 @@ object NetworkModule {
     @Provides
     @Singleton
     fun paymentHandoffLauncher(impl: PaymentHandoffLauncherImpl): PaymentHandoffLauncher = impl
+
+    @Provides
+    @Singleton
+    fun tradeQuickOrderApi(retrofit: Retrofit): TradeQuickOrderApi =
+        retrofit.create(TradeQuickOrderApi::class.java)
+
+    @Provides
+    @Singleton
+    fun tradeQuickOrderRepository(impl: TradeQuickOrderRepositoryImpl): TradeQuickOrderRepository = impl
+
+    @Provides
+    @Singleton
+    fun customerTradeApi(retrofit: Retrofit): CustomerTradeApi = retrofit.create(CustomerTradeApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customerTradeRepository(impl: CustomerTradeRepositoryImpl): CustomerTradeRepository = impl
+
+    @Provides
+    @Singleton
+    fun customerProjectsApi(retrofit: Retrofit): CustomerProjectsApi = retrofit.create(CustomerProjectsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun customerProjectsRepository(impl: CustomerProjectsRepositoryImpl): CustomerProjectsRepository = impl
+
+    @Provides
+    @Singleton
+    fun loyaltyApi(retrofit: Retrofit): LoyaltyApi = retrofit.create(LoyaltyApi::class.java)
+
+    @Provides
+    @Singleton
+    fun loyaltyRepository(impl: LoyaltyRepositoryImpl): LoyaltyRepository = impl
+
+    @Provides
+    @Singleton
+    fun commerceAlertsApi(retrofit: Retrofit): CommerceAlertsApi = retrofit.create(CommerceAlertsApi::class.java)
+
+    @Provides
+    @Singleton
+    fun commerceAlertsRepository(impl: CommerceAlertsRepositoryImpl): CommerceAlertsRepository = impl
 
     @Provides
     @Singleton

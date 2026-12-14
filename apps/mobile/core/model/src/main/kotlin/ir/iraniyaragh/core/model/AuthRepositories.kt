@@ -36,9 +36,9 @@ interface CustomerProfileRepository {
 }
 
 interface WishlistRepository {
-    suspend fun get(): AppResult<List<WishlistItem>>
-    suspend fun set(slug: String, enabled: Boolean, idempotencyKey: String): AppResult<List<WishlistItem>>
-    suspend fun merge(slugs: List<String>, idempotencyKey: String): AppResult<List<WishlistItem>>
+    suspend fun get(owner: SessionIdentity): AppResult<List<WishlistItem>>
+    suspend fun set(owner: SessionIdentity, slug: String, enabled: Boolean, idempotencyKey: String): AppResult<List<WishlistItem>>
+    suspend fun merge(owner: SessionIdentity, slugs: List<String>, idempotencyKey: String): AppResult<List<WishlistItem>>
 }
 
 interface SessionManager : SessionStateProvider {

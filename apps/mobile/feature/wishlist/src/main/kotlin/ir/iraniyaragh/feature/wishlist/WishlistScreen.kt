@@ -31,8 +31,9 @@ fun WishlistRoute(
 ) {
     val viewModel: WishlistViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val currentSession by viewModel.currentSession.collectAsStateWithLifecycle()
     WishlistScreen(
-        state = state,
+        state = if (state.identity == currentSession) state else WishlistUiState(identity = currentSession, isLoading = true),
         onReload = viewModel::load,
         onToggle = viewModel::toggle,
         onProductClick = onProductClick,

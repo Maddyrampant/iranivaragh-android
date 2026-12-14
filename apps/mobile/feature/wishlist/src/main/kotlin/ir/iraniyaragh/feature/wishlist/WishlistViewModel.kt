@@ -13,6 +13,7 @@ import ir.iraniyaragh.core.model.WishlistRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -39,11 +40,15 @@ class WishlistViewModel @Inject constructor(
     private var guestSlugs: List<String> = emptyList()
     private var remoteItems: List<WishlistItem> = emptyList()
     private var mergedGeneration: String? = null
-    private var mergeInFlight = false
+    private var mergeInFlight: SessionIdentity? = null
+    private var readVersion = 0L
+    val currentSession = sessionManager.sessionState
+
+    private fun ownsWishlist(owner: SessionIdentity?) = identity == owner && currentSession.value == owner
 
     init {
         viewModelScope.launch {
-            sessionManager.sessionState.collect { value -> onIdentityChanged(value) }
+            currentSession.collectLatest { value -> onIdentityChanged(value) }
         }
         viewModelScope.launch {
             guestStore.slugs.collect { value -> onGuestChanged(value) }
@@ -55,9 +60,14 @@ class WishlistViewModel @Inject constructor(
             publish()
             return
         }
+        if (!ownsWishlist(current) || _state.value.isLoading || mergeInFlight == current) return
+        _state.update { it.copy(isLoading = true, error = null) }
+        val version = ++readVersion
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            when (val result = repository.get()) {
+            if (!ownsWishlist(current)) return@launch
+            val result = repository.get(current)
+            if (!ownsWishlist(current) || readVersion != version) return@launch
+            when (result) {
                 is AppResult.Success -> {
                     remoteItems = result.data
                     publish(isLoading = false)
@@ -69,20 +79,18 @@ class WishlistViewModel @Inject constructor(
     }
 
     fun toggle(slug: String, enabled: Boolean) {
-        val current = identity
+        val current = currentSession.value
+        if (!ownsWishlist(current) || _state.value.isLoading) return
         if (current == null) {
-            viewModelScope.launch { guestStore.set(slug, enabled) }
+            viewModelScope.launch { if (ownsWishlist(null)) guestStore.set(slug, enabled) }
             return
         }
+        _state.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-            when (
-                val result = repository.set(
-                    slug = slug,
-                    enabled = enabled,
-                    idempotencyKey = UUID.randomUUID().toString(),
-                )
-            ) {
+            if (!ownsWishlist(current)) return@launch
+            val result = repository.set(current, slug, enabled, UUID.randomUUID().toString())
+            if (!ownsWishlist(current)) return@launch
+            when (result) {
                 is AppResult.Success -> {
                     remoteItems = result.data
                     publish(isLoading = false)
@@ -100,43 +108,49 @@ class WishlistViewModel @Inject constructor(
     private fun onIdentityChanged(value: SessionIdentity?) {
         val previous = identity
         identity = value
-        if (value == null) {
+        if (previous != value) {
             remoteItems = emptyList()
             mergedGeneration = null
-            publish()
-            return
+            _state.value = WishlistUiState(identity = value)
         }
-        publish()
-        if (guestSlugs.isNotEmpty() && mergedGeneration != value.generation) {
-            mergeGuest(value)
-        } else if (previous?.generation != value.generation) {
-            load()
-        }
+        if (!ownsWishlist(value)) return
+        if (value == null) publish()
+        else if (guestSlugs.isNotEmpty() && mergedGeneration != value.generation) mergeGuest(value)
+        else load()
     }
 
     private fun onGuestChanged(value: List<String>) {
         guestSlugs = value
         val current = identity
+        if (!ownsWishlist(current)) return
         if (current != null && value.isNotEmpty() && mergedGeneration != current.generation) mergeGuest(current)
-        publish()
+        publish(isLoading = _state.value.isLoading)
     }
 
     private fun mergeGuest(current: SessionIdentity) {
-        if (mergeInFlight) return
-        mergeInFlight = true
+        if (mergeInFlight == current || !ownsWishlist(current)) return
+        mergeInFlight = current
+        ++readVersion
+        _state.update { it.copy(isLoading = true, error = null) }
         val slugs = guestSlugs
         viewModelScope.launch {
-            when (val result = repository.merge(slugs, UUID.randomUUID().toString())) {
-                is AppResult.Success -> {
-                    mergedGeneration = current.generation
-                    remoteItems = result.data
-                    guestStore.clear()
-                    publish()
-                }
+            try {
+                if (!ownsWishlist(current)) return@launch
+                val result = repository.merge(current, slugs, UUID.randomUUID().toString())
+                if (!ownsWishlist(current)) return@launch
+                when (result) {
+                    is AppResult.Success -> {
+                        mergedGeneration = current.generation
+                        remoteItems = result.data
+                        guestStore.clearIfUnchanged(slugs) { ownsWishlist(current) }
+                        if (ownsWishlist(current)) publish()
+                    }
 
-                is AppResult.Failure -> _state.update { it.copy(error = result.error) }
+                    is AppResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error) }
+                }
+            } finally {
+                if (mergeInFlight == current) mergeInFlight = null
             }
-            mergeInFlight = false
         }
     }
 

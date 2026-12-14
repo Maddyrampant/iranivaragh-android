@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.iraniyaragh.core.common.AppError
 import ir.iraniyaragh.core.common.AppResult
+import ir.iraniyaragh.core.model.CartReorderRepository
 import ir.iraniyaragh.core.model.OrderDetail
 import ir.iraniyaragh.core.model.OrderRepository
 import ir.iraniyaragh.core.model.PaymentHandoffLauncher
@@ -25,6 +26,9 @@ data class OrderDetailUiState(
     val error: AppError? = null,
     val actionError: AppError? = null,
     val cancelled: Boolean = false,
+    val isReordering: Boolean = false,
+    val reorderConfirmed: Boolean = false,
+    val reorderError: AppError? = null,
 )
 
 @HiltViewModel
@@ -32,16 +36,22 @@ class OrderDetailViewModel @Inject constructor(
     private val orders: OrderRepository,
     private val payments: PaymentRepository,
     private val handoff: PaymentHandoffLauncher,
+    private val reorders: CartReorderRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(OrderDetailUiState())
     val state: StateFlow<OrderDetailUiState> = _state.asStateFlow()
     private var orderId: String? = null
 
     fun load(orderId: String) {
-        this.orderId = orderId
+        if (this.orderId != orderId) {
+            _state.value = OrderDetailUiState(isLoading = true)
+            this.orderId = orderId
+        }
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, error = null) }
-            when (val result = orders.detail(orderId)) {
+            val result = orders.detail(orderId)
+            if (this@OrderDetailViewModel.orderId != orderId) return@launch
+            when (result) {
                 is AppResult.Success -> _state.update { it.copy(detail = result.data, isLoading = false) }
                 is AppResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error) }
             }
@@ -78,7 +88,33 @@ class OrderDetailViewModel @Inject constructor(
         }
     }
 
+    fun reorder() {
+        val id = orderId ?: return
+        val current = _state.value
+        if (current.isLoading || current.isActing || current.isReordering || current.reorderConfirmed ||
+            current.detail?.id != id || !isEligibleForReorder(current.detail)
+        ) return
+        _state.update { it.copy(isReordering = true, reorderError = null) }
+        viewModelScope.launch {
+            val result = reorders.reorder(id)
+            if (id != orderId) return@launch
+            _state.update {
+                when (result) {
+                    is AppResult.Success -> it.copy(isReordering = false, reorderConfirmed = true)
+                    is AppResult.Failure -> it.copy(isReordering = false, reorderError = result.error)
+                }
+            }
+        }
+    }
+
     fun dismissError() {
         _state.update { it.copy(error = null, actionError = null) }
     }
 }
+
+internal fun isEligibleForReorder(order: OrderDetail?): Boolean =
+    order != null && isCompleteRepeatPurchase(order.status, order.items.size, order.itemCount)
+
+internal fun isCompleteRepeatPurchase(status: String, displayedCount: Int, expectedCount: Int): Boolean =
+    status in setOf("PAID", "CREDIT_APPROVED", "RETURNED") &&
+        displayedCount in 1..100 && displayedCount == expectedCount

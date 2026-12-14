@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -20,6 +22,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -34,6 +39,10 @@ import ir.iraniyaragh.core.designsystem.ErrorRow
 import ir.iraniyaragh.core.designsystem.LoadingRow
 import ir.iraniyaragh.core.designsystem.NoticeCard
 import ir.iraniyaragh.core.designsystem.PriceText
+import ir.iraniyaragh.core.model.checkoutDisplayQuote
+import java.time.Instant
+import kotlinx.coroutines.delay
+import androidx.compose.material3.TextButton
 import ir.iraniyaragh.core.designsystem.SectionHeader
 import ir.iraniyaragh.core.designsystem.designScale
 import ir.iraniyaragh.core.designsystem.errorLabel
@@ -55,6 +64,9 @@ fun CheckoutRoute(
     CheckoutScreen(
         state = state,
         onAddressChange = viewModel::onAddressChange,
+        onProvince = viewModel::selectProvince,
+        onCity = viewModel::selectCity,
+        onReloadDestinations = viewModel::loadDestinations,
         onPreview = viewModel::preview,
         onSelectQuote = viewModel::selectQuote,
         onPlaceOrder = viewModel::placeOrder,
@@ -68,6 +80,9 @@ fun CheckoutRoute(
 fun CheckoutScreen(
     state: CheckoutUiState,
     onAddressChange: (AddressField, String) -> Unit,
+    onProvince: (String) -> Unit,
+    onCity: (String) -> Unit,
+    onReloadDestinations: () -> Unit,
     onPreview: () -> Unit,
     onSelectQuote: (String) -> Unit,
     onPlaceOrder: () -> Unit,
@@ -78,6 +93,18 @@ fun CheckoutScreen(
     val scale = designScale()
     val focusManager = LocalFocusManager.current
     val busy = state.isLoading || state.isSubmitting
+    var quoteClock by remember(state.preview) { mutableStateOf(Instant.now()) }
+    LaunchedEffect(state.preview) {
+        val expirations = state.preview?.shipping.orEmpty().mapNotNull {
+            runCatching { Instant.parse(it.expiresAt) }.getOrNull()
+        }
+        while (true) {
+            val now = Instant.now()
+            quoteClock = now
+            val next = expirations.filter { it.isAfter(now) }.minOrNull() ?: break
+            delay(java.time.Duration.between(now, next).toMillis().coerceIn(1, 60_000))
+        }
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -105,21 +132,28 @@ fun CheckoutScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(scale.spaceSm)) {
-                    Field(
+                    if (state.destinationsLoading) LoadingRow()
+                    state.destinationsError?.let {
+                        ErrorRow(
+                            message = errorLabel(it, stringResource(R.string.checkout_destinations_error)),
+                            onRetry = onReloadDestinations,
+                        )
+                    }
+                    DestinationPicker(
                         label = stringResource(R.string.checkout_province),
-                        value = state.provinceCode,
-                        onChange = { onAddressChange(AddressField.PROVINCE, it) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                        enabled = !busy,
+                        selected = state.province?.name,
+                        options = state.geography?.provinces.orEmpty().map { it.id to it.name },
+                        enabled = !busy && !state.destinationsLoading,
+                        onSelect = onProvince,
                     )
-                    Field(
+                    DestinationPicker(
                         label = stringResource(R.string.checkout_city),
-                        value = state.city,
-                        onChange = { onAddressChange(AddressField.CITY, it) },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                        enabled = !busy,
+                        selected = state.city?.name,
+                        options = state.province?.cities.orEmpty().map { city ->
+                            city.id to if (city.county.isNullOrBlank()) city.name else "${city.name} (${city.county})"
+                        },
+                        enabled = !busy && !state.destinationsLoading,
+                        onSelect = onCity,
                     )
                     Field(
                         label = stringResource(R.string.checkout_address),
@@ -153,14 +187,14 @@ fun CheckoutScreen(
                         keyboardActions = KeyboardActions(
                             onDone = {
                                 focusManager.clearFocus()
-                                if (!busy) onPreview()
+                                if (!busy && state.destination != null) onPreview()
                             },
                         ),
                         enabled = !busy,
                     )
                     Button(
                         onClick = onPreview,
-                        enabled = !busy,
+                        enabled = !busy && state.destination != null,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.checkout_preview))
@@ -187,7 +221,16 @@ fun CheckoutScreen(
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(quote.title, style = MaterialTheme.typography.titleSmall)
-                                PriceText(amount = quote.amount.amount)
+                                val price = checkoutDisplayQuote(preview.cart, quote, quoteClock)
+                                if (price == null) {
+                                    Text(stringResource(R.string.checkout_quote_changed))
+                                } else {
+                                    PriceText(amount = price.shippingAfterDiscount)
+                                    if (price.shippingDiscount.signum() > 0) {
+                                        Text(stringResource(R.string.checkout_shipping_discount))
+                                        PriceText(amount = price.shippingDiscount)
+                                    }
+                                }
                             }
                         }
                     }
@@ -197,14 +240,23 @@ fun CheckoutScreen(
 
         val preview = state.preview
         val selectedQuote = preview?.shipping?.firstOrNull { it.quoteId == state.selectedQuoteId }
-        if (preview != null && selectedQuote != null) {
+        val quoteDisplay = if (preview == null || selectedQuote == null) null
+            else checkoutDisplayQuote(preview.cart, selectedQuote, quoteClock)
+        if (preview != null && selectedQuote != null && quoteDisplay == null) {
+            TextButton(onClick = onPreview, enabled = !busy) { Text(stringResource(R.string.checkout_preview)) }
+        }
+        if (quoteDisplay != null) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(scale.spaceMd),
                     verticalArrangement = Arrangement.spacedBy(scale.spaceXs),
                 ) {
                     Text(stringResource(R.string.checkout_total), style = MaterialTheme.typography.titleMedium)
-                    PriceText(amount = preview.cart.quote.total.amount, emphasized = true)
+                    PriceText(amount = quoteDisplay.payable, emphasized = true)
+                    if (quoteDisplay.itemsDiscount.signum() > 0) {
+                        Text(stringResource(R.string.checkout_items_discount))
+                        PriceText(amount = quoteDisplay.itemsDiscount)
+                    }
                 }
             }
         }
@@ -214,10 +266,38 @@ fun CheckoutScreen(
             }
             Button(
                 onClick = onPlaceOrder,
-                enabled = state.selectedQuoteId != null && !busy,
+                enabled = quoteDisplay != null && !busy,
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.checkout_place_order))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationPicker(
+    label: String,
+    selected: String?,
+    options: List<Pair<String, String>>,
+    enabled: Boolean,
+    onSelect: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        OutlinedButton(
+            onClick = { expanded = true },
+            enabled = enabled && options.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (selected == null) label else "$label: $selected")
+        }
+        DropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
+            options.forEach { (id, name) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = {
+                    expanded = false
+                    onSelect(id)
+                })
             }
         }
     }

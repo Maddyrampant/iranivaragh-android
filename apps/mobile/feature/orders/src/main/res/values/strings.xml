@@ -27,4 +27,11 @@
     <string name="payment_result_error">امکان بررسی نتیجه پرداخت وجود ندارد.</string>
     <string name="payment_result_open_order">مشاهده سفارش</string>
     <string name="payment_result_orders">بازگشت به سفارش\u200cها</string>
+    <string name="order_reorder_terms">اقلام این سفارش پس از بررسی موجودی، با قیمت روز به سبد فعلی اضافه می‌شوند. سفارش جدیدی ثبت نمی‌شود.</string>
+    <string name="order_reorder">افزودن دوباره به سبد</string>
+    <string name="order_reorder_pending">در حال بررسی و افزودن…</string>
+    <string name="order_reorder_confirmed">اقلام به سبد خرید اضافه شدند.</string>
+    <string name="order_reorder_open_cart">مشاهدهٔ سبد خرید</string>
+    <string name="order_reorder_error">افزودن اقلام به سبد تأیید نشد.</string>
+    <string name="order_reorder_review_cart">نتیجهٔ تلاش قبلی نامشخص است. برای جلوگیری از افزودن دوباره، ابتدا سبد خرید را بررسی کنید.</string>
 </resources>

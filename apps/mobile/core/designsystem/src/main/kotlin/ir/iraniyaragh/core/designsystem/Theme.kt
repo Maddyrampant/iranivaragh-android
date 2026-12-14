@@ -21,8 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -47,36 +45,11 @@ import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.MoneyFormatter
 import java.math.BigInteger
 
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF9A3412),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFDBD0),
-    onPrimaryContainer = Color(0xFF3E1509),
-    secondary = Color(0xFF0F766E),
-    onSecondary = Color(0xFFFFFFFF),
-    surface = Color(0xFFFFFBF8),
-    onSurface = Color(0xFF1F1B18),
-    surfaceVariant = Color(0xFFF3E8E2),
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFFFB38A),
-    onPrimary = Color(0xFF4A1B08),
-    primaryContainer = Color(0xFF6E2710),
-    onPrimaryContainer = Color(0xFFFFDBD0),
-    secondary = Color(0xFF5EEAD4),
-    onSecondary = Color(0xFF003732),
-    surface = Color(0xFF14110F),
-    onSurface = Color(0xFFF4EDE8),
-    surfaceVariant = Color(0xFF302722),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-)
-
-val InStockColor = Color(0xFF0F766E)
-val LowStockColor = Color(0xFFB45309)
+/** Stock colors are semantic, not part of the brand palette. */
+val InStockColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.isIraniyaraghDark()) BrandColors.successDark else BrandColors.successLight
+val LowStockColor: Color
+    @Composable get() = if (MaterialTheme.colorScheme.isIraniyaraghDark()) BrandColors.warningDark else BrandColors.warningLight
 
 private val Vazirmatn = FontFamily(
     Font(R.font.vazirmatn_variable, FontWeight.Normal),
@@ -203,7 +176,7 @@ fun IraniyaraghTheme(
         LocalLayoutDirection provides LayoutDirection.Rtl,
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = if (darkTheme) BrandDarkColors else BrandLightColors,
             typography = scaledTypography(scale),
             content = content,
         )

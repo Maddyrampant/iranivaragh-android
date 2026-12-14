@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import ir.iraniyaragh.core.common.AppError
 import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.AppResult
+import ir.iraniyaragh.core.model.DoorAttachmentDownload
 import ir.iraniyaragh.core.model.DoorCatalogView
 import ir.iraniyaragh.core.model.DoorHole
 import ir.iraniyaragh.core.model.DoorItem
@@ -229,6 +230,9 @@ data class DoorOrdersUiState(
     val message: String = "",
     val isLoading: Boolean = false,
     val isActing: Boolean = false,
+    val isUploadingAttachment: Boolean = false,
+    val downloadingAttachmentId: String? = null,
+    val attachmentDownload: DoorAttachmentDownload? = null,
     val error: AppError? = null,
     val errorLabelKey: Int? = null,
     val noticeKey: Int? = null,
@@ -298,6 +302,44 @@ class DoorOrdersViewModel @Inject constructor(
                 is AppResult.Failure -> _state.update { it.copy(isActing = false, error = result.error) }
             }
         }
+    }
+
+    fun uploadAttachment(id: String, fileName: String, mime: String, bytes: ByteArray) {
+        viewModelScope.launch {
+            _state.update { it.copy(isUploadingAttachment = true, error = null, errorLabelKey = null) }
+            when (val result = repository.uploadAttachment(id, fileName, mime, bytes)) {
+                is AppResult.Success -> {
+                    val refreshed = repository.detail(id)
+                    _state.update { state ->
+                        state.copy(
+                            isUploadingAttachment = false,
+                            detail = (refreshed as? AppResult.Success)?.data ?: state.detail?.let { detail ->
+                                detail.copy(attachments = (detail.attachments + result.data).distinctBy { it.id })
+                            },
+                            noticeKey = R.string.doors_attachment_uploaded,
+                            error = (refreshed as? AppResult.Failure)?.error,
+                        )
+                    }
+                }
+                is AppResult.Failure -> _state.update { it.copy(isUploadingAttachment = false, error = result.error) }
+            }
+        }
+    }
+
+    fun downloadAttachment(id: String, attachmentId: String, fallbackName: String) {
+        viewModelScope.launch {
+            _state.update { it.copy(downloadingAttachmentId = attachmentId, error = null, errorLabelKey = null) }
+            when (val result = repository.downloadAttachment(id, attachmentId, fallbackName)) {
+                is AppResult.Success -> _state.update {
+                    it.copy(downloadingAttachmentId = null, attachmentDownload = result.data)
+                }
+                is AppResult.Failure -> _state.update { it.copy(downloadingAttachmentId = null, error = result.error) }
+            }
+        }
+    }
+
+    fun consumeAttachmentDownload() {
+        _state.update { it.copy(attachmentDownload = null) }
     }
 
     fun pay(id: String) {

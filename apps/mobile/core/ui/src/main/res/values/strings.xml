@@ -5,4 +5,18 @@
     <string name="stock_out">ناموجود</string>
     <string name="stock_unknown">وضعیت موجودی نامشخص</string>
     <string name="product_image_content_description">تصویر محصول</string>
+    <string name="compare_add_description">افزودن %1$s به مقایسه</string>
+    <string name="compare_remove_description">حذف %1$s از مقایسه</string>
+    <string name="product_card_starting_price">قیمت از</string>
+    <string name="product_card_view">دیدن محصول</string>
+    <string name="product_card_add">افزودن به سبد</string>
+    <string name="product_card_adding">در حال افزودن…</string>
+    <string name="shipping_campaign_nationwide">ارسال رایگان سراسر کشور</string>
+    <string name="shipping_campaign_cities">ارسال رایگان به %1$s</string>
+    <string name="shipping_campaign_city_join">" و "</string>
+    <string name="shipping_campaign_millions">%1$s میلیون تومان</string>
+    <string name="shipping_campaign_over">خرید بالای %1$s</string>
+    <string name="shipping_campaign_at_least">خرید از %1$s</string>
+    <string name="product_campaign_tiered">خرید تعدادی</string>
+    <string name="product_campaign_scheduled">به‌زودی: %1$s</string>
 </resources>

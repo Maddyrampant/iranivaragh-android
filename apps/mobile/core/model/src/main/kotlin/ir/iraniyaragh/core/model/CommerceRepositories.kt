@@ -1,6 +1,7 @@
 package ir.iraniyaragh.core.model
 
 import ir.iraniyaragh.core.common.AppResult
+import kotlinx.coroutines.flow.StateFlow
 
 enum class IdempotencyOperationState { PENDING, SUCCEEDED, FAILED }
 
@@ -40,6 +41,11 @@ interface PaymentHandoffLauncher {
 }
 
 interface CartRepository {
+    val cart: kotlinx.coroutines.flow.Flow<CartView?>
+
+    /** Reads only the most recent snapshot belonging to the current session. */
+    fun cachedCart(): CartView? = (cart as? StateFlow<CartView?>)?.value
+
     suspend fun get(): AppResult<CartView>
     suspend fun add(variantId: String, quantity: Int): AppResult<CartOutcome>
     suspend fun set(variantId: String, quantity: Int): AppResult<CartOutcome>
@@ -49,7 +55,13 @@ interface CartRepository {
     suspend fun syncAfterLogin(): AppResult<CartOutcome>
 }
 
+/** Repeat purchase adds previous order lines to the current account cart, never creates an order. */
+interface CartReorderRepository {
+    suspend fun reorder(orderId: String): AppResult<CartView>
+}
+
 interface CheckoutRepository {
+    suspend fun destinations(): AppResult<DeliveryGeography>
     suspend fun preview(address: CheckoutAddress): AppResult<CheckoutPreview>
     suspend fun create(address: CheckoutAddress, shippingQuoteId: String): AppResult<CheckoutOutcome>
 }

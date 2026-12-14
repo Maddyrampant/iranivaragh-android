@@ -11,7 +11,7 @@ import javax.inject.Singleton
 interface GuestWishlistStore {
     val slugs: Flow<List<String>>
     suspend fun set(slug: String, enabled: Boolean)
-    suspend fun clear()
+    suspend fun clearIfUnchanged(expected: List<String>, ownsSession: () -> Boolean)
 }
 
 @Singleton
@@ -22,7 +22,7 @@ class DataStoreGuestWishlistStore @Inject constructor(
 
     override suspend fun set(slug: String, enabled: Boolean) = settings.setGuestWishlistSlug(slug, enabled)
 
-    override suspend fun clear() = settings.clearGuestWishlist()
+    override suspend fun clearIfUnchanged(expected: List<String>, ownsSession: () -> Boolean) = settings.clearGuestWishlistIfUnchanged(expected, ownsSession)
 }
 
 @Module

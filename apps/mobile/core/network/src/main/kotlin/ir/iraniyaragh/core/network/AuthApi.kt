@@ -1,5 +1,7 @@
 package ir.iraniyaragh.core.network
 
+import ir.iraniyaragh.core.model.SessionIdentity
+import retrofit2.http.Tag
 import ir.iraniyaragh.core.network.dto.ApiEnvelope
 import ir.iraniyaragh.core.network.dto.CustomerAccountDataDto
 import ir.iraniyaragh.core.network.dto.CustomerAddressesRequestDto
@@ -83,13 +85,14 @@ interface CustomerProfileApi {
 interface WishlistApi {
     @GET("wishlist")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
-    suspend fun list(): Response<ApiEnvelope<WishlistDataDto>>
+    suspend fun list(@Tag owner: SessionIdentity): Response<ApiEnvelope<WishlistDataDto>>
 
     @PUT("wishlist")
     @Headers("Cache-Control: no-store", "Pragma: no-cache")
     suspend fun set(
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: WishlistSetRequestDto,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<WishlistDataDto>>
 
     @POST("wishlist/merge")
@@ -97,5 +100,6 @@ interface WishlistApi {
     suspend fun merge(
         @Header("Idempotency-Key") idempotencyKey: String,
         @Body body: WishlistMergeRequestDto,
+        @Tag owner: SessionIdentity,
     ): Response<ApiEnvelope<WishlistDataDto>>
 }

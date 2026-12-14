@@ -7,6 +7,7 @@ import ir.iraniyaragh.core.model.CheckoutAddress
 import ir.iraniyaragh.core.model.CheckoutOutcome
 import ir.iraniyaragh.core.model.CheckoutPreview
 import ir.iraniyaragh.core.model.CheckoutRepository
+import ir.iraniyaragh.core.model.DeliveryGeography
 import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.network.dto.CheckoutPreviewRequestDto
 import ir.iraniyaragh.core.network.dto.CheckoutRequestDto
@@ -19,6 +20,9 @@ class CheckoutRepositoryImpl @Inject constructor(
     private val sessionManager: SessionManager,
     private val idempotency: IdempotencyRunner,
 ) : CheckoutRepository {
+    override suspend fun destinations(): AppResult<DeliveryGeography> =
+        executeEnvelope(json, { api.destinations() }) { it.toDomainOrNull() }
+
     override suspend fun preview(address: CheckoutAddress): AppResult<CheckoutPreview> {
         validateAddress(address)?.let { return AppResult.Failure(it) }
         return executeEnvelope(json, { api.preview(CheckoutPreviewRequestDto(address.toDto())) }) {
@@ -79,5 +83,8 @@ class CheckoutRepositoryImpl @Inject constructor(
         postalCode,
         recipient,
         mobile,
-    ).joinToString("|")
+    ).let { legacy ->
+        val selected = destination
+        if (selected == null) legacy else legacy + listOf(selected.version.toString(), selected.provinceId, selected.cityId)
+    }.joinToString("|")
 }

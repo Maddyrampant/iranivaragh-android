@@ -28,12 +28,12 @@ internal class FakeSecureKeyValueStore : SecureKeyValueStore {
 }
 
 class SessionTokenStoreTest {
-    private fun session(refresh: RefreshToken = RefreshToken.generate()) = NativeSession(
+    private fun session(refresh: RefreshToken = RefreshToken.generate(), userId: String = "user-1") = NativeSession(
         accessToken = AccessToken("jwt-not-a-real-token"),
         refreshToken = refresh,
         refreshExpiresAt = Instant.parse("2026-12-29T12:00:00Z"),
         principal = CustomerPrincipal(
-            userId = "user-1",
+            userId = userId,
             sessionId = "session-1",
             authenticatedAt = Instant.parse("2026-11-29T12:00:00Z"),
             accessExpiresAt = Instant.parse("2026-11-29T12:10:00Z"),
@@ -70,11 +70,34 @@ class SessionTokenStoreTest {
     fun refreshRotationPreservesLoginGenerationAndAccountBinding() {
         val store = KeystoreTokenStore(FakeSecureKeyValueStore())
         val original = store.establishSession(session())
-        val rotated = store.updateSession(session(RefreshToken.generate()))!!
+        val rotated = store.updateSession(original.generation, session(RefreshToken.generate()))!!
         assertEquals(original.generation, rotated.generation)
         assertEquals(original.userId, rotated.userId)
         assertNotEquals(original.refreshToken, rotated.refreshToken)
         assertEquals(rotated, store.readSession())
+    }
+
+    @Test
+    fun staleGenerationCannotRotateOrClearAReplacementSession() {
+        val store = KeystoreTokenStore(FakeSecureKeyValueStore())
+        val first = store.establishSession(session())
+        val next = session(userId = "user-2")
+        val second = store.establishSession(next)
+        assertEquals(SessionAuthorization(second.generation, next.accessToken), store.authorization())
+        assertNull(store.updateSession(first.generation, session()))
+        assertNull(store.updateSession(second.generation, session()))
+        assertFalse(store.clearIfCurrent(first.generation))
+        assertEquals(second, store.readSession())
+        assertTrue(store.clearIfCurrent(second.generation))
+        assertEquals(SessionAuthorization(null, null), store.authorization())
+    }
+
+    @Test
+    fun signedOutAuthorizationDoesNotRotateTheInstallationIdentifier() {
+        val store = KeystoreTokenStore(FakeSecureKeyValueStore())
+        val installation = store.getOrCreateInstanceId()
+        assertEquals(SessionAuthorization(null, null), store.authorization())
+        assertEquals(installation, store.getOrCreateInstanceId())
     }
 
     @Test

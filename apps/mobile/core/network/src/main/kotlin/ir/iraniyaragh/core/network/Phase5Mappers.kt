@@ -54,6 +54,7 @@ import ir.iraniyaragh.core.network.dto.DoorItemDto
 import ir.iraniyaragh.core.network.dto.DoorManufacturingDto
 import ir.iraniyaragh.core.network.dto.DoorMaterialDto
 import ir.iraniyaragh.core.network.dto.DoorModelDto
+import ir.iraniyaragh.core.network.dto.DoorAttachmentDto
 import ir.iraniyaragh.core.network.dto.DoorOrderDto
 import ir.iraniyaragh.core.network.dto.DoorQuoteSnapshotDto
 import ir.iraniyaragh.core.network.dto.DoorSelectionDto
@@ -338,6 +339,13 @@ internal fun DoorQuoteSnapshotDto.toView() = DoorQuotePreview(
     approvalReason = approvalReason,
 )
 
+internal fun DoorAttachmentDto.toView() = DoorAttachment(
+    id = id,
+    filename = filename,
+    mime = mime,
+    bytes = bytes,
+)
+
 internal fun DoorOrderDto.toView() = DoorOrderDetail(
     id = id,
     number = number,
@@ -353,7 +361,7 @@ internal fun DoorOrderDto.toView() = DoorOrderDetail(
         DoorPayment(it.id, it.amount, it.refunded, it.status, it.quoteId, it.createdAt)
     },
     records = records.map { DoorRecord(it.id, it.action, it.message, it.createdAt) },
-    attachments = attachments.map { DoorAttachment(it.id, it.filename, it.mime, it.bytes) },
+    attachments = attachments.map { it.toView() },
     acceptedQuoteVersion = customerAcceptedQuoteVersion,
 )
 

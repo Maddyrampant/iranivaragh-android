@@ -1,13 +1,18 @@
 package ir.iraniyaragh.core.network
 
+import ir.iraniyaragh.core.common.AppError
+import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.AppResult
 import ir.iraniyaragh.core.model.AuthRepository
 import ir.iraniyaragh.core.model.CustomerProfileRepository
+import ir.iraniyaragh.core.model.SessionIdentity
+import ir.iraniyaragh.core.model.SessionManager
 import ir.iraniyaragh.core.model.CustomerSession
 import ir.iraniyaragh.core.model.InstanceId
 import ir.iraniyaragh.core.model.NATIVE_CLIENT
 import ir.iraniyaragh.core.model.OtpCode
 import ir.iraniyaragh.core.model.RefreshToken
+import ir.iraniyaragh.core.model.WishlistItem
 import ir.iraniyaragh.core.model.WishlistRepository
 import ir.iraniyaragh.core.network.dto.CustomerUpdateRequestDto
 import ir.iraniyaragh.core.network.dto.CustomerAddressesRequestDto
@@ -144,22 +149,29 @@ class CustomerProfileRepositoryImpl @Inject constructor(
 class WishlistRepositoryImpl @Inject constructor(
     private val api: WishlistApi,
     private val json: Json,
+    private val sessionManager: SessionManager,
 ) : WishlistRepository {
-    override suspend fun get() = executeEnvelope(
-        json = json,
-        call = { api.list() },
-        transform = { it.toDomain() },
-    )
+    override suspend fun get(owner: SessionIdentity) = scoped(owner) {
+        executeEnvelope(json, { api.list(owner) }) { it.toDomain() }
+    }
 
-    override suspend fun set(slug: String, enabled: Boolean, idempotencyKey: String) = executeEnvelope(
-        json = json,
-        call = { api.set(idempotencyKey, WishlistSetRequestDto(slug, enabled)) },
-        transform = { it.toDomain() },
-    )
+    override suspend fun set(owner: SessionIdentity, slug: String, enabled: Boolean, idempotencyKey: String) = scoped(owner) {
+        executeEnvelope(json, { api.set(idempotencyKey, WishlistSetRequestDto(slug, enabled), owner) }) { it.toDomain() }
+    }
 
-    override suspend fun merge(slugs: List<String>, idempotencyKey: String) = executeEnvelope(
-        json = json,
-        call = { api.merge(idempotencyKey, WishlistMergeRequestDto(slugs)) },
-        transform = { it.toDomain() },
-    )
+    override suspend fun merge(owner: SessionIdentity, slugs: List<String>, idempotencyKey: String) = scoped(owner) {
+        executeEnvelope(json, { api.merge(idempotencyKey, WishlistMergeRequestDto(slugs), owner) }) { it.toDomain() }
+    }
+
+    private suspend fun scoped(
+        owner: SessionIdentity,
+        call: suspend () -> AppResult<List<WishlistItem>>,
+    ): AppResult<List<WishlistItem>> {
+        fun sessionChanged() = AppResult.Failure(
+            AppError(AppErrorKind.UNAUTHORIZED, code = "AUTH_SESSION_INVALID"),
+        )
+        if (sessionManager.sessionState.value != owner) return sessionChanged()
+        val result = call()
+        return if (sessionManager.sessionState.value == owner) result else sessionChanged()
+    }
 }

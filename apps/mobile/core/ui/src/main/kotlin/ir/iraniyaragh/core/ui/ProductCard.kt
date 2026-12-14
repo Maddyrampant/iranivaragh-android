@@ -2,25 +2,32 @@ package ir.iraniyaragh.core.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,8 +44,17 @@ import ir.iraniyaragh.core.model.ProductSummary
 import ir.iraniyaragh.core.model.StockStatus
 
 @Composable
-fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ProductCard(
+    product: ProductSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onQuickCart: (() -> Unit)? = null,
+    quickCartBusy: Boolean = false,
+    quickCartEnabled: Boolean = true,
+) {
     val scale = designScale()
+    val start = product.startingPrice?.amount
+    val validPreviousPrice = product.previousPrice?.amount?.takeIf { start != null && it > start }
     Card(
         modifier = modifier.clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -51,10 +67,11 @@ fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier
                     url = ImageUrls.preferred(product.image?.sources),
                     contentDescription = product.image?.alt?.takeIf { it.isNotBlank() }
                         ?: stringResource(R.string.product_image_content_description),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
-                if (product.previousPrice != null) {
+                CompareAction(product, Modifier.align(Alignment.TopEnd))
+                if (validPreviousPrice != null) {
                     Box(
                         modifier = Modifier
                             .padding(scale.spaceXs)
@@ -79,13 +96,14 @@ fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier
                     overflow = TextOverflow.Ellipsis,
                 )
                 product.startingPrice?.amount?.let {
+                    Text(stringResource(R.string.product_card_starting_price), style = MaterialTheme.typography.labelSmall)
                     PriceText(
                         amount = it,
                         modifier = Modifier.padding(top = scale.spaceXs),
                         emphasized = true,
                     )
                 }
-                product.previousPrice?.amount?.let { previous ->
+                validPreviousPrice?.let { previous ->
                     Text(
                         text = MoneyFormatter.toman(
                             previous,
@@ -101,6 +119,34 @@ fun ProductCard(product: ProductSummary, onClick: () -> Unit, modifier: Modifier
                     status = product.stockStatus,
                     modifier = Modifier.padding(top = scale.spaceXs),
                 )
+                val badge = productCampaignBadge(product.id, LocalProductCampaigns.current)
+                if (badge != null) {
+                    ProductCampaignBadge(badge, Modifier.padding(top = scale.spaceXs))
+                }
+                if (product.stockStatus == StockStatus.IN_STOCK || product.stockStatus == StockStatus.LOW_STOCK) {
+                    LocalPublicShippingCampaign.current?.let { campaign ->
+                        ShippingCampaignNotice(campaign, Modifier.padding(top = scale.spaceXs))
+                    }
+                }
+                if (onQuickCart != null) {
+                    val fontScale = LocalDensity.current.fontScale
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = scale.spaceXs)) {
+                        val canAdd = quickCartEnabled && product.stockStatus != StockStatus.OUT_OF_STOCK
+                        val addLabel = stringResource(if (quickCartBusy) R.string.product_card_adding else R.string.product_card_add)
+                        val viewLabel = stringResource(R.string.product_card_view)
+                        if (maxWidth >= 280.dp && fontScale <= 1.3f) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(scale.spaceXs)) {
+                                TextButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(viewLabel) }
+                                Button(onClick = onQuickCart, enabled = canAdd, modifier = Modifier.weight(1f)) { Text(addLabel) }
+                            }
+                        } else {
+                            Column {
+                                TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(viewLabel) }
+                                Button(onClick = onQuickCart, enabled = canAdd, modifier = Modifier.fillMaxWidth()) { Text(addLabel) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -121,10 +167,10 @@ fun StockBadge(status: StockStatus, modifier: Modifier = Modifier) {
         StockStatus.OUT_OF_STOCK -> MaterialTheme.colorScheme.error
         StockStatus.UNKNOWN -> MaterialTheme.colorScheme.surfaceVariant
     }
-    val content = if (status == StockStatus.UNKNOWN) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        Color.White
+    val content = when (status) {
+        StockStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+        StockStatus.OUT_OF_STOCK -> MaterialTheme.colorScheme.onError
+        else -> if (container.luminance() > .40f) MaterialTheme.colorScheme.background else Color.White
     }
     Box(
         modifier = modifier

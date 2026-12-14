@@ -1,0 +1,146 @@
+name: Android CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, ci/customer-android-readiness]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: apps/mobile
+
+jobs:
+  unit-lint:
+    name: Unit tests and lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          # Keep one clean-run gate independent of restored Gradle state.
+          cache-disabled: true
+      - name: Install pinned Android SDK packages
+        run: bash scripts/ci-android-sdk.sh
+      - name: Verify the CI audit itself
+        run: python3 -m unittest discover -s scripts -p 'test_ci_*.py'
+      - name: Build and verify the debug app
+        run: |
+          bash scripts/ci-gradle-bootstrap-retry.sh ./gradlew --no-daemon --stacktrace --max-workers=3 testDebugUnitTest lintDebug assembleDebug
+          python3 scripts/ci-verify-android.py unit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: android-unit-lint
+          path: |
+            apps/mobile/**/build/test-results/testDebugUnitTest/*.xml
+            apps/mobile/**/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+          retention-days: 10
+
+  instrumentation:
+    name: Emulator API ${{ matrix.api }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 36]
+    env:
+      TEST_API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - run: bash scripts/ci-android-sdk.sh "$TEST_API"
+      - name: Run real Android instrumentation against isolated test configuration
+        run: bash scripts/ci-android-emulator.sh "$TEST_API"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: android-device-api-${{ matrix.api }}
+          path: |
+            apps/mobile/app/build/outputs/androidTest-results/connected/**/TEST-*.xml
+            apps/mobile/app/build/reports/androidTests/connected/**
+            apps/mobile/build/ci/emulator.log
+          if-no-files-found: warn
+          retention-days: 10
+
+  release-contract:
+    name: Unsigned APK, AAB and security contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+      - run: bash scripts/ci-android-sdk.sh
+      - name: Build unsigned and prove debug API override cannot reach Release
+        run: |
+          bash scripts/ci-gradle-bootstrap-retry.sh ./gradlew --no-daemon --stacktrace --max-workers=3 -PapiBaseUrl=http://10.0.2.2:4000/api/v1/ \
+            verifyApiBaseUrl verifyReleaseSecurity assembleRelease bundleRelease archiveReleaseMapping
+          python3 scripts/ci-verify-android.py release
+          sha256sum app/build/outputs/apk/release/*-unsigned.apk app/build/outputs/bundle/release/*.aab \
+            app/build/outputs/mapping/archive/mapping-release.zip > build/ci/artifact-checksums.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-unsigned-release
+          path: |
+            apps/mobile/app/build/outputs/apk/release/*-unsigned.apk
+            apps/mobile/app/build/outputs/bundle/release/*.aab
+            apps/mobile/app/build/outputs/mapping/archive/mapping-release.zip
+            apps/mobile/build/ci/artifact-checksums.txt
+          if-no-files-found: error
+          retention-days: 10
+
+  required:
+    name: Android required
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    needs: [unit-lint, instrumentation, release-contract]
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+    steps:
+      - name: Require all independent checks
+        env:
+          UNIT: ${{ needs.unit-lint.result }}
+          INSTRUMENTATION: ${{ needs.instrumentation.result }}
+          RELEASE: ${{ needs.release-contract.result }}
+        run: |
+          printf 'Unit and lint: %s\nEmulator matrix: %s\nRelease contract: %s\n' "$UNIT" "$INSTRUMENTATION" "$RELEASE"
+          [[ "$UNIT" == success && "$INSTRUMENTATION" == success && "$RELEASE" == success ]]

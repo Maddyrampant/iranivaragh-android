@@ -3,7 +3,6 @@ package ir.iraniyaragh.core.network
 import ir.iraniyaragh.core.common.AppError
 import ir.iraniyaragh.core.common.AppErrorKind
 import ir.iraniyaragh.core.common.AppResult
-import ir.iraniyaragh.core.model.AccessToken
 import ir.iraniyaragh.core.model.InstanceId
 import ir.iraniyaragh.core.model.NativeSession
 import ir.iraniyaragh.core.model.SessionEvent
@@ -22,6 +21,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -55,21 +55,24 @@ class AuthorizationInterceptor @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        val auth = store.authorization()
+        val expected = request.tag(SessionIdentity::class.java)
+        if (expected != null && expected.generation != auth.generation) throw CartSessionChangedException()
         val metadata = request.tag(AuthRequestMetadata::class.java)
             ?: AuthRequestMetadata(
                 isPublicAuthEndpoint = request.url.encodedPath.isPublicAuthEndpoint(),
-                generation = store.readSession()?.generation,
+                generation = auth.generation,
             )
         val builder = request.newBuilder().tag(AuthRequestMetadata::class.java, metadata)
-        if (!metadata.isPublicAuthEndpoint) {
-            store.accessToken?.let { builder.header("Authorization", "Bearer ${it.value}") }
+        if (!metadata.isPublicAuthEndpoint && metadata.generation == auth.generation) {
+            auth.accessToken?.let { builder.header("Authorization", "Bearer ${it.value}") }
         }
         return chain.proceed(builder.build())
     }
 }
 
 interface RefreshCoordinator {
-    fun refreshOnce(): AppResult<NativeSession>
+    fun refreshOnce(expectedGeneration: String? = null): AppResult<NativeSession>
 }
 
 class SessionAuthenticator @Inject constructor(
@@ -83,11 +86,11 @@ class SessionAuthenticator @Inject constructor(
         if (metadata.generation == null || metadata.generation != current.generation) return null
         if (metadata.attempts.getAndIncrement() != 0) return null
 
-        val refreshed = coordinator.refreshOnce()
+        val refreshed = coordinator.refreshOnce(current.generation)
         if (refreshed is AppResult.Failure) return null
-        val updated = store.readSession() ?: return null
+        val updated = store.authorization()
         if (updated.generation != current.generation) return null
-        val accessToken: AccessToken = store.accessToken ?: return null
+        val accessToken = updated.accessToken ?: return null
         return response.request.newBuilder()
             .header("Authorization", "Bearer ${accessToken.value}")
             .build()
@@ -127,7 +130,7 @@ class SingleFlightRefreshCoordinator @Inject constructor(
 ) : RefreshCoordinator {
     private var executor: Executor = newRefreshExecutor()
     private val lock = Any()
-    private var inFlight: FutureTask<AppResult<NativeSession>>? = null
+    private val flights = mutableMapOf<String, FutureTask<AppResult<NativeSession>>>()
 
     internal constructor(
         refresher: TokenRefresher,
@@ -142,11 +145,12 @@ class SingleFlightRefreshCoordinator @Inject constructor(
         Thread(runnable, "iraniyaragh-auth-refresh").apply { isDaemon = true }
     }
 
-    override fun refreshOnce(): AppResult<NativeSession> {
+    override fun refreshOnce(expectedGeneration: String?): AppResult<NativeSession> {
         val credentials = store.readSession() ?: return sessionFailure()
+        if (expectedGeneration != null && credentials.generation != expectedGeneration) return sessionFailure()
         val task = synchronized(lock) {
-            inFlight ?: FutureTask(Callable { performRefresh(credentials) }).also { created ->
-                inFlight = created
+            flights[credentials.generation] ?: FutureTask(Callable { performRefresh(credentials) }).also { created ->
+                flights[credentials.generation] = created
                 executor.execute(created)
             }
         }
@@ -169,11 +173,7 @@ class SingleFlightRefreshCoordinator @Inject constructor(
 
             return when (val result = refresher.refresh(current)) {
                 is AppResult.Success -> {
-                    val stillCurrent = store.readSession()
-                    if (stillCurrent?.generation == credentials.generation) {
-                        store.updateSession(result.data)
-                    }
-                    result
+                    if (store.updateSession(credentials.generation, result.data) != null) result else sessionFailure()
                 }
 
                 is AppResult.Failure -> {
@@ -182,13 +182,14 @@ class SingleFlightRefreshCoordinator @Inject constructor(
                     } else {
                         SessionEventReason.INVALIDATED
                     }
-                    store.clear()
-                    events.publish(SessionEvent(reason))
+                    if (store.clearIfCurrent(credentials.generation)) {
+                        events.publish(SessionEvent(reason, credentials.generation))
+                    }
                     result
                 }
             }
         } finally {
-            synchronized(lock) { inFlight = null }
+            synchronized(lock) { flights.remove(credentials.generation) }
         }
     }
 
@@ -225,26 +226,32 @@ class NativeSessionManager @Inject constructor(
 
     init {
         CoroutineScope(SupervisorJob() + dispatchers.default).launch {
-            events.events.collect { _sessionState.value = null }
+            events.events.collect { event ->
+                _sessionState.update { active -> active?.takeUnless { it.generation == event.generation } }
+            }
         }
     }
 
     override fun getInstanceId(): InstanceId = store.getOrCreateInstanceId()
 
+    @Synchronized
     override fun establish(session: NativeSession) {
         val stored = store.establishSession(session)
-        store.accessToken = session.accessToken
         _sessionState.value = SessionIdentity(stored.userId, stored.generation)
     }
 
     override suspend fun signOut() {
-        val credentials = store.readSession()
-        if (credentials != null) {
-            authRepository.logout(credentials.refreshToken, credentials.instanceId)
+        val credentials = synchronized(this) {
+            val current = store.readSession()
+            forgetCurrentSession()
+            current
         }
-        forgetCurrentSession()
+        // Capture the previous session before waiting on the network.
+        // A later sign-in is independent of this logout result.
+        if (credentials != null) authRepository.logout(credentials.refreshToken, credentials.instanceId)
     }
 
+    @Synchronized
     override fun forgetCurrentSession() {
         store.clear()
         _sessionState.value = null

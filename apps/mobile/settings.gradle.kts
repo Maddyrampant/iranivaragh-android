@@ -1,6 +1,25 @@
 pluginManagement {
+    // Resolve the exact implementation each official marker already delegates to.
+    // Avoid a separate plugin-marker lookup during clean CI bootstraps.
+    resolutionStrategy {
+        eachPlugin {
+            val module = when (requested.id.id) {
+                "org.jetbrains.kotlin.plugin.compose" -> "compose-compiler-gradle-plugin"
+                "org.jetbrains.kotlin.plugin.serialization" -> "kotlin-serialization"
+                else -> null
+            }
+            if (module != null) {
+                useModule("org.jetbrains.kotlin:$module:${requireNotNull(requested.version)}")
+            }
+        }
+    }
     repositories {
-        google()
+        google {
+            content {
+                // Kotlin publishes its plugin markers to Maven Central and the Gradle Plugin Portal, not Google Maven.
+                excludeGroupByRegex("org[.]jetbrains[.]kotlin([.].*)?")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }

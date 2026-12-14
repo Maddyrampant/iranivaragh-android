@@ -11,6 +11,7 @@ import ir.iraniyaragh.core.model.SessionEvent
 import ir.iraniyaragh.core.model.SessionEventBus
 import ir.iraniyaragh.core.model.SessionEventReason
 import ir.iraniyaragh.core.model.StoredSession
+import ir.iraniyaragh.core.security.SessionAuthorization
 import ir.iraniyaragh.core.security.SessionTokenStore
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -73,11 +74,50 @@ class AuthTransportTest {
         assertEquals(0, refresher.calls)
     }
 
-    private fun fixtureSession(refreshToken: String = "fixture-refresh-token"): NativeSession = NativeSession(
+    @Test
+    fun lateRefreshRejectionCannotSignOutANewCustomer() {
+        val store = FakeStore()
+        val events = FakeEventBus()
+        val old = store.session!!
+        val next = fixtureSession(userId = "customer-b")
+        val refresher = object : TokenRefresher {
+            override fun refresh(credentials: StoredSession): AppResult<NativeSession> {
+                assertEquals(old, credentials)
+                store.establishSession(next)
+                return AppResult.Failure(AppError(AppErrorKind.UNAUTHORIZED, code = "AUTH_SESSION_REPLAYED"))
+            }
+        }
+        assertTrue(SingleFlightRefreshCoordinator(refresher, store, events).refreshOnce(old.generation) is AppResult.Failure)
+        assertEquals("customer-b", store.session?.userId)
+        assertEquals(0, store.clearCount)
+        assertTrue(events.published.isEmpty())
+    }
+
+    @Test
+    fun lateRefreshSuccessCannotReplaceNewCustomerCredentials() {
+        val store = FakeStore()
+        val old = store.session!!
+        val next = fixtureSession("fixture-b-token", "customer-b")
+        val refresher = object : TokenRefresher {
+            override fun refresh(credentials: StoredSession): AppResult<NativeSession> {
+                assertEquals(old, credentials)
+                store.establishSession(next)
+                return AppResult.Success(fixtureSession("fixture-a-rotated-token"))
+            }
+        }
+        val coordinator = SingleFlightRefreshCoordinator(refresher, store, FakeEventBus())
+        assertTrue(coordinator.refreshOnce(old.generation) is AppResult.Failure)
+        assertEquals("customer-b", store.session?.userId)
+        assertEquals(next.refreshToken, store.session?.refreshToken)
+        assertTrue(coordinator.refreshOnce(old.generation) is AppResult.Failure)
+        assertEquals(next.refreshToken, store.session?.refreshToken)
+    }
+
+    private fun fixtureSession(refreshToken: String = "fixture-refresh-token", userId: String = "fixture-user"): NativeSession = NativeSession(
         accessToken = AccessToken("fixture-access-token"),
         refreshToken = RefreshToken(refreshToken),
         refreshExpiresAt = Instant.parse("2026-01-08T00:00:00Z"),
-        principal = ir.iraniyaragh.core.testing.fakePrincipal(),
+        principal = ir.iraniyaragh.core.testing.fakePrincipal().copy(userId = userId),
     )
 
     private class FakeStore : SessionTokenStore {
@@ -102,17 +142,28 @@ class AuthTransportTest {
             userId = session.principal.userId,
         ).also { this.session = it }
 
-        override fun updateSession(next: NativeSession): StoredSession? {
+        override fun authorization() = SessionAuthorization(session?.generation, accessToken)
+
+        override fun updateSession(expectedGeneration: String, session: NativeSession): StoredSession? {
+            val next = session
             val current = this.session ?: return null
+            if (current.generation != expectedGeneration || next.principal.userId != current.userId) return null
             this.session = current.copy(
                 refreshToken = next.refreshToken,
                 refreshExpiresAt = next.refreshExpiresAt,
                 userId = next.principal.userId,
             )
+            accessToken = next.accessToken
             return this.session
         }
 
         override fun readSession(): StoredSession? = session
+
+        override fun clearIfCurrent(expectedGeneration: String): Boolean {
+            if (session?.generation != expectedGeneration) return false
+            clear()
+            return true
+        }
 
         override fun clear() {
             clearCount += 1

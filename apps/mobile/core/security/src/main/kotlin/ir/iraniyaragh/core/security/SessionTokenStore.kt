@@ -19,13 +19,17 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class SessionAuthorization(val generation: String?, val accessToken: AccessToken?)
+
 interface SessionTokenStore {
-    var accessToken: AccessToken?
+    val accessToken: AccessToken?
+    fun authorization(): SessionAuthorization
     fun getOrCreateInstanceId(): InstanceId
     fun establishSession(session: NativeSession): StoredSession
-    fun updateSession(session: NativeSession): StoredSession?
+    fun updateSession(expectedGeneration: String, session: NativeSession): StoredSession?
     fun readSession(): StoredSession?
     fun clear()
+    fun clearIfCurrent(expectedGeneration: String): Boolean
 }
 
 internal interface SecureKeyValueStore {
@@ -58,10 +62,13 @@ class KeystoreTokenStore internal constructor(
     @Volatile
     private var memoryAccessToken: AccessToken? = null
 
-    override var accessToken: AccessToken?
-        get() = memoryAccessToken
-        set(value) { memoryAccessToken = value }
+    override val accessToken: AccessToken? get() = memoryAccessToken
 
+    @Synchronized
+    override fun authorization(): SessionAuthorization =
+        SessionAuthorization(readSession()?.generation, memoryAccessToken)
+
+    @Synchronized
     override fun getOrCreateInstanceId(): InstanceId {
         val existing = store.get(INSTANCE_ID)?.takeIf(InstanceId::isCanonical)
         if (existing != null) return InstanceId(existing)
@@ -70,6 +77,7 @@ class KeystoreTokenStore internal constructor(
         return generated
     }
 
+    @Synchronized
     override fun establishSession(session: NativeSession): StoredSession {
         val instanceId = getOrCreateInstanceId()
         val stored = StoredSession(
@@ -84,18 +92,20 @@ class KeystoreTokenStore internal constructor(
         return stored
     }
 
-    override fun updateSession(session: NativeSession): StoredSession? {
+    @Synchronized
+    override fun updateSession(expectedGeneration: String, session: NativeSession): StoredSession? {
         val current = readSession() ?: return null
+        if (current.generation != expectedGeneration || current.userId != session.principal.userId) return null
         val updated = current.copy(
             refreshToken = session.refreshToken,
             refreshExpiresAt = session.refreshExpiresAt,
-            userId = session.principal.userId,
         )
         write(updated)
         memoryAccessToken = session.accessToken
         return updated
     }
 
+    @Synchronized
     override fun readSession(): StoredSession? {
         val token = store.get(REFRESH_TOKEN)?.takeIf(RefreshToken::isCanonical)
         val instanceId = store.get(INSTANCE_ID)?.takeIf(InstanceId::isCanonical)
@@ -103,15 +113,24 @@ class KeystoreTokenStore internal constructor(
         val generation = store.get(GENERATION)
         val userId = store.get(USER_ID)
         if (token == null || instanceId == null || expiresAt == null || generation == null || userId == null) {
-            clear()
+            // An instance ID on its own is valid before a customer signs in.
+            if (store.get(REFRESH_TOKEN) != null || generation != null || userId != null || memoryAccessToken != null) clear()
             return null
         }
         return StoredSession(RefreshToken(token), InstanceId(instanceId), expiresAt, generation, userId)
     }
 
+    @Synchronized
     override fun clear() {
         memoryAccessToken = null
         store.clear()
+    }
+
+    @Synchronized
+    override fun clearIfCurrent(expectedGeneration: String): Boolean {
+        if (readSession()?.generation != expectedGeneration) return false
+        clear()
+        return true
     }
 
     private fun write(session: StoredSession) {

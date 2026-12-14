@@ -2,7 +2,7 @@
 <resources>
     <string name="product_description">توضیحات و راهنمای محصول</string>
     <string name="product_gallery">تصاویر محصول</string>
-    <string name="product_gallery_count">تصویر %1$d از %2$d</string>
+    <string name="product_gallery_count">تصویر %1$s از %2$s</string>
     <string name="product_no_variants">تنوع فعالی برای این محصول موجود نیست.</string>
     <string name="product_cached_notice">اطلاعات ذخیره\u200cشده نمایش داده می\u200cشود. موجودی و قیمت دوباره بررسی می\u200cشود.</string>
     <string name="product_brand">برند: %1$s</string>
@@ -41,4 +41,21 @@
     <string name="product_dimension_width">عرض: %1$s سانتی\u200cمتر</string>
     <string name="product_dimension_height">ارتفاع: %1$s سانتی\u200cمتر</string>
     <string name="product_dismiss">بستن</string>
+    <string name="product_starting_price">قیمت از</string>
+    <string name="product_price_display">قیمت کالا</string>
+    <string name="product_estimate_title">برآورد خرید از فروشگاه</string>
+    <string name="product_estimate_total">مبلغ این تعداد: %1$s</string>
+    <string name="product_estimate_unit">قیمت واحد این تعداد: %1$s</string>
+    <string name="product_estimate_saving">صرفه‌جویی خرید تعدادی: %1$s</string>
+    <string name="product_estimate_tier">%1$s عدد، جمع %2$s</string>
+    <string name="product_estimate_destination">شرایط ارسال بعد از انتخاب مقصد مشخص می‌شود.</string>
+    <string name="product_estimate_unavailable">برآورد خرید تعدادی در دسترس نیست.</string>
+    <string name="product_estimate_retry">تلاش دوباره</string>
+    <string name="product_complements">محصولات مکمل</string>
+    <string name="product_gallery_open">باز کردن گالری و بزرگ‌نمایی</string>
+    <string name="product_gallery_close">بستن گالری</string>
+    <string name="product_gallery_previous">تصویر قبلی</string>
+    <string name="product_gallery_next">تصویر بعدی</string>
+    <string name="product_gallery_zoom_more">بزرگ‌تر</string>
+    <string name="product_gallery_zoom_reset">اندازهٔ اصلی</string>
 </resources>

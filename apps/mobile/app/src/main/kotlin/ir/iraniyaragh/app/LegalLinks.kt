@@ -16,6 +16,7 @@ import ir.iraniyaragh.core.model.ContactLink
 import ir.iraniyaragh.core.ui.CarouselRow
 
 object LegalLinks {
+    const val ACCOUNT_URL = "https://iraniyaragh.com/account"
     const val PRIVACY_URL = "https://iraniyaragh.com/policies/privacy"
     const val TERMS_URL = "https://iraniyaragh.com/policies/terms"
     const val DISCLOSURE_URL = "https://iraniyaragh.com/contact"
@@ -24,7 +25,7 @@ object LegalLinks {
 }
 
 internal fun openVerifiedLink(context: Context, url: String) {
-    require(url in LegalLinks.all) { "Unverified link: $url" }
+    require(url in LegalLinks.all || url == LegalLinks.ACCOUNT_URL) { "Unverified link: $url" }
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 }
 
